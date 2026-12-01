@@ -205,9 +205,11 @@ export default function VoiceSessionScreen() {
     };
   }, []);
 
-  // Update native microphone mute status in response to store changes
+  // Update microphone mute status in response to store changes
   useEffect(() => {
-    if (!CONFIG.geminiApiKey) {
+    if (CONFIG.geminiApiKey) {
+      geminiLiveService.setMuted(isMuted);
+    } else {
       liveKitService.muteMicrophone(isMuted);
     }
   }, [isMuted]);

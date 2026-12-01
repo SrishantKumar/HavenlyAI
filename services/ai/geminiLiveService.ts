@@ -6,7 +6,12 @@ import { REALTIME_VOICE_INSTRUCTIONS } from './prompts';
 import { safetyService } from './safetyService';
 import { memoryService } from './memoryService';
 import { edgeTtsService } from '../audio/edgeTtsService';
-import { playbackService, savePcmAsWavFile, base64ToUint8Array } from '../audio/playbackService';
+import {
+  playbackService,
+  savePcmAsWavFile,
+  base64ToUint8Array,
+  uint8ArrayToBase64,
+} from '../audio/playbackService';
 
 export interface GeminiLiveCallbacks {
   onAudioReceived?: (pcm24kHzChunk: ArrayBuffer) => void;
@@ -28,6 +33,8 @@ let speechWatchdogTimeout: any = null;
 let activeAudioSource: any = null;
 let activeAudioContext: any = null;
 let activeConversationHistory: { role: 'user' | 'model'; parts: { text: string }[] }[] = [];
+let currentModelTranscript = '';
+let isMicMuted = false;
 
 // ─── Live Binary PCM Audio Turn Buffer (Fix Chunk Fragmentation) ──────────────
 let pcmBuffer: Uint8Array[] = [];
@@ -95,12 +102,14 @@ export const geminiLiveService = {
   async connect(_wsUrl: string, _token: string): Promise<void> {
     speechSessionActive = true;
     activeConversationHistory = [];
+    currentModelTranscript = '';
     isSpeakingResponse = false;
+    isMicMuted = useAppStore.getState().isMuted ?? false;
 
     this.callbacks.onStateChanged?.('connecting');
     await new Promise(resolve => setTimeout(resolve, 400));
     this.callbacks.onStateChanged?.('connected');
-    console.log('Gemini Live: Connection initialized with hardcoded Aoede voice.');
+    console.log(`Gemini Live: Connection initialized (${AI_CONFIG.liveModel}, Aoede voice).`);
 
     if (CONFIG.geminiApiKey) {
       this.connectLiveWebSocket();
@@ -119,11 +128,21 @@ export const geminiLiveService = {
       return;
     }
 
-    liveWs.onopen = () => {
-      console.log('Gemini Live WS: Connected. Sending setup with hardcoded Aoede voice...');
-      liveWs!.send(JSON.stringify({
+    liveWs.onopen = async () => {
+      let instructions = REALTIME_VOICE_INSTRUCTIONS;
+      try {
+        const memoryProfile = await memoryService.getMemoryProfile();
+        if (memoryProfile && memoryProfile.trim()) {
+          instructions += `\n\nUser Context:\n${memoryProfile.trim()}`;
+        }
+      } catch (_) {}
+
+      if (!liveWs || liveWs.readyState !== WebSocket.OPEN) return;
+
+      console.log(`Gemini Live WS: Connected. Sending setup (${AI_CONFIG.liveModel}, Aoede)...`);
+      liveWs.send(JSON.stringify({
         setup: {
-          model: 'models/gemini-2.0-flash-exp',
+          model: `models/${AI_CONFIG.liveModel}`,
           generationConfig: {
             responseModalities: ['AUDIO'],
             speechConfig: {
@@ -134,7 +153,9 @@ export const geminiLiveService = {
               },
             },
           },
-          systemInstruction: { parts: [{ text: REALTIME_VOICE_INSTRUCTIONS }] },
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+          systemInstruction: { parts: [{ text: instructions }] },
         },
       }));
     };
@@ -148,30 +169,66 @@ export const geminiLiveService = {
           return;
         }
 
+        if (msg.goAway) {
+          console.warn('Gemini Live WS: GoAway received, timeLeft:', msg.goAway.timeLeft);
+        }
+
         const serverContent = msg.serverContent;
         if (serverContent) {
+          if (serverContent.interrupted) {
+            console.log('Gemini Live WS: Server signaled interruption.');
+            clearPcmBuffer();
+            currentModelTranscript = '';
+            playbackService.stop();
+            isSpeakingResponse = false;
+            useAppStore.getState().setOrbState('listening');
+            this.callbacks.onInterrupted?.();
+            this.restartRecognition();
+            return;
+          }
+
+          if (serverContent.inputTranscription?.text) {
+            this.callbacks.onTranscriptReceived?.(serverContent.inputTranscription.text, 'user');
+          }
+
+          if (serverContent.outputTranscription?.text) {
+            currentModelTranscript += serverContent.outputTranscription.text;
+            this.callbacks.onTranscriptReceived?.(currentModelTranscript, 'model');
+          }
+
           const parts = serverContent.modelTurn?.parts;
           if (parts?.length) {
-            const text = parts.filter((p: any) => p.text).map((p: any) => p.text as string).join('');
-            if (text.trim()) {
-              console.log('Gemini Live WS: AI reply transcript:', text);
-              activeConversationHistory.push({ role: 'model', parts: [{ text }] });
-              this.callbacks.onTranscriptReceived?.(text, 'model');
-            }
-
-            // Phase 1: Accumulate incoming raw PCM chunks into pcmBuffer (no fragmented audio playback!)
-            const audioPart = parts.find((p: any) => p.inlineData && p.inlineData.data);
-            if (audioPart) {
-              const decodedBytes = base64ToUint8Array(audioPart.inlineData.data);
-              pcmBuffer.push(decodedBytes);
-              console.log(`[Gemini Live WS] Buffered PCM chunk: ${decodedBytes.length} bytes (accumulated chunks: ${pcmBuffer.length})`);
+            // Process ALL parts in each event (audio + text can arrive together)
+            for (const part of parts) {
+              if (part.text && !part.thought) {
+                currentModelTranscript += part.text;
+                this.callbacks.onTranscriptReceived?.(currentModelTranscript, 'model');
+              }
+              if (part.inlineData?.data) {
+                const decodedBytes = base64ToUint8Array(part.inlineData.data);
+                pcmBuffer.push(decodedBytes);
+              }
             }
           }
 
-          // Phase 2: When Gemini signals turnComplete, compile into ONE WAV and play smoothly
           if (serverContent.turnComplete) {
-            console.log(`[Gemini Live WS] turnComplete received. Compiling ${pcmBuffer.length} chunks into smooth continuous audio...`);
-            playBufferedTurn();
+            if (currentModelTranscript.trim()) {
+              activeConversationHistory.push({
+                role: 'model',
+                parts: [{ text: currentModelTranscript.trim() }],
+              });
+              currentModelTranscript = '';
+            }
+
+            if (pcmBuffer.length > 0) {
+              console.log(`[Gemini Live WS] turnComplete received. Compiling ${pcmBuffer.length} chunks into smooth continuous audio...`);
+              playBufferedTurn();
+            } else {
+              isSpeakingResponse = false;
+              useAppStore.getState().setOrbState('listening');
+              this.callbacks.onStateChanged?.('connected');
+              setTimeout(() => this.restartRecognition(), 300);
+            }
           }
         }
       } catch (err) {
@@ -202,16 +259,16 @@ export const geminiLiveService = {
 
   sendUserTurnToWS(text: string): void {
     if (!liveWs || liveWs.readyState !== WebSocket.OPEN) return;
+    currentModelTranscript = '';
     liveWs.send(JSON.stringify({
-      clientContent: {
-        turns: [{ role: 'user', parts: [{ text }] }],
-        turnComplete: true,
+      realtimeInput: {
+        text,
       },
     }));
   },
 
   startSpeechRecognitionLoop(): void {
-    if (!speechSessionActive || isSpeakingResponse) return;
+    if (!speechSessionActive || isSpeakingResponse || isMicMuted) return;
 
     if (Platform.OS !== 'web') {
       this.startNativeRecognition();
@@ -650,7 +707,7 @@ export const geminiLiveService = {
     const apiKey = CONFIG.geminiApiKey;
     if (!apiKey) return null;
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${apiKey}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${AI_CONFIG.ttsModel}:generateContent?key=${apiKey}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -815,7 +872,7 @@ export const geminiLiveService = {
   },
 
   restartRecognition(): void {
-    if (!speechSessionActive || isSpeakingResponse) return;
+    if (!speechSessionActive || isSpeakingResponse || isMicMuted) return;
     if (recognitionInstance) {
       try {
         if (typeof recognitionInstance.abort === 'function') recognitionInstance.abort();
@@ -852,6 +909,7 @@ export const geminiLiveService = {
   disconnect(): void {
     speechSessionActive = false;
     isSpeakingResponse = false;
+    currentModelTranscript = '';
     clearPcmBuffer();
     playbackService.stop();
     if (speechWatchdogTimeout) { clearTimeout(speechWatchdogTimeout); speechWatchdogTimeout = null; }
@@ -895,10 +953,45 @@ export const geminiLiveService = {
     }
   },
 
-  sendAudio(_: ArrayBuffer): void {},
+  setMuted(muted: boolean): void {
+    isMicMuted = muted;
+    if (muted) {
+      this.sendAudioStreamEnd();
+      if (recognitionInstance) {
+        try {
+          if (typeof recognitionInstance.abort === 'function') recognitionInstance.abort();
+          else if (typeof recognitionInstance.stop === 'function') recognitionInstance.stop();
+        } catch (_) {}
+        recognitionInstance = null;
+      }
+    } else if (speechSessionActive && !isSpeakingResponse) {
+      this.restartRecognition();
+    }
+  },
+  sendAudio(pcm16kChunk: ArrayBuffer): void {
+    if (isMicMuted || !liveWs || liveWs.readyState !== WebSocket.OPEN) return;
+    const data = uint8ArrayToBase64(new Uint8Array(pcm16kChunk));
+    liveWs.send(JSON.stringify({
+      realtimeInput: {
+        audio: {
+          data,
+          mimeType: 'audio/pcm;rate=16000',
+        },
+      },
+    }));
+  },
+  sendAudioStreamEnd(): void {
+    if (!liveWs || liveWs.readyState !== WebSocket.OPEN) return;
+    liveWs.send(JSON.stringify({
+      realtimeInput: {
+        audioStreamEnd: true,
+      },
+    }));
+  },
   sendText(text: string): void { if (text.trim()) this.processUserSpeech(text.trim()); },
   interrupt(): void {
     clearPcmBuffer();
+    currentModelTranscript = '';
     playbackService.stop();
     if (speechWatchdogTimeout) { clearTimeout(speechWatchdogTimeout); speechWatchdogTimeout = null; }
     if (activeAudioSource) {

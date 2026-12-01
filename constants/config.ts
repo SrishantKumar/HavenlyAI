@@ -1,8 +1,8 @@
 export const AI_CONFIG = {
   textModel: 'gemini-3.1-flash-lite-preview', // High-speed, high-availability Google AI Studio model (<3s latency)
   fallbackModels: ['gemini-3.1-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'],
-  liveModel: 'gemini-2.0-flash-exp',     // Gemini Live WebSocket model with native Kore voice
-  ttsModel: 'gemini-2.0-flash-exp',      // Studio-quality neural human Kore voice
+  liveModel: 'gemini-3.8-live',          // Gemini Live WebSocket model with native Aoede voice
+  ttsModel: 'gemini-2.5-flash-preview-tts', // Studio-quality neural TTS fallback
 };
 
 export const CONFIG = {
