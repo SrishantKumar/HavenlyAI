@@ -3,6 +3,7 @@ export const AI_CONFIG = {
   fallbackModels: ['gemini-3.1-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'],
   liveModel: 'gemini-3.8-live',          // Gemini Live WebSocket model with native Aoede voice
   ttsModel: 'gemini-2.5-flash-preview-tts', // Studio-quality neural TTS fallback
+  deepgramTtsModel: 'aura-asteria-en',   // Deepgram Aura TTS fallback voice
 };
 
 export const CONFIG = {
@@ -35,5 +36,14 @@ export const CONFIG = {
     }
     // 2. Fall back to environment variable
     return (process.env.EXPO_PUBLIC_GEMINI_API_KEY || '').trim();
+  },
+  get deepgramApiKey(): string {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const storedKey = window.localStorage.getItem('havenly_deepgram_api_key');
+        if (storedKey && storedKey.trim()) return storedKey.trim();
+      } catch (_) {}
+    }
+    return (process.env.EXPO_PUBLIC_DEEPGRAM_API_KEY || '').trim();
   },
 };

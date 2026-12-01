@@ -582,60 +582,75 @@ export const geminiLiveService = {
   },
 
   speakTextResponse(text: string): void {
+    const playPcmBase64Turn = (pcmBase64: string) => {
+      isSpeakingResponse = true;
+      useAppStore.getState().setOrbState('speaking');
+      const player = this.playPCM24kHzBase64(
+        pcmBase64,
+        (chunk) => this.callbacks.onAudioReceived?.(chunk),
+        () => {
+          isSpeakingResponse = false;
+          useAppStore.getState().setOrbState('listening');
+          this.callbacks.onStateChanged?.('connected');
+          setTimeout(() => this.restartRecognition(), 300);
+        },
+        () => {
+          isSpeakingResponse = false;
+          useAppStore.getState().setOrbState('idle');
+          this.restartRecognition();
+        }
+      );
+      if (player) {
+        useAppStore.getState().setAudioPlayerRef(player);
+      }
+    };
+
     // 1. Primary Engine: Real Google Gemini Aoede studio neural voice
     this.fetchGeminiSpeechAudio(text)
       .then((pcmBase64) => {
         if (pcmBase64) {
-          isSpeakingResponse = true;
-          useAppStore.getState().setOrbState('speaking');
-          const player = this.playPCM24kHzBase64(
-            pcmBase64,
-            (chunk) => this.callbacks.onAudioReceived?.(chunk),
-            () => {
-              isSpeakingResponse = false;
-              useAppStore.getState().setOrbState('listening');
-              this.callbacks.onStateChanged?.('connected');
-              setTimeout(() => this.restartRecognition(), 300);
-            },
-            () => {
-              isSpeakingResponse = false;
-              useAppStore.getState().setOrbState('idle');
-              this.restartRecognition();
-            }
-          );
-          if (player) {
-            useAppStore.getState().setAudioPlayerRef(player);
-          }
+          playPcmBase64Turn(pcmBase64);
           return;
         }
         throw new Error('Gemini Aoede voice unavailable');
       })
       .catch(() => {
-        // 2. Secondary Engine: Vercel Edge TTS with hardcoded JennyNeural
-        edgeTtsService
-          .generateAndDownloadSpeech(text)
-          .then(async (speechUri) => {
-            if (speechUri) {
-              isSpeakingResponse = true;
-              this.callbacks.onStateChanged?.('connected');
-              await playbackService.playHavenResponse(speechUri);
-              isSpeakingResponse = false;
+        // 2. Secondary Engine: Deepgram Aura TTS (24kHz PCM)
+        this.fetchDeepgramSpeechAudio(text)
+          .then((pcmBase64) => {
+            if (pcmBase64) {
+              playPcmBase64Turn(pcmBase64);
               return;
             }
-            throw new Error('Edge TTS speech generation returned null.');
+            throw new Error('Deepgram Aura TTS unavailable');
           })
-          .catch((err) => {
-            console.warn('[GeminiLive] Falling back to native natural female voice:', err);
-            useAppStore.getState().setOrbState('error');
-            setTimeout(() => {
-              useAppStore.getState().setOrbState('idle');
-            }, 1000);
+          .catch(() => {
+            // 3. Tertiary Engine: Vercel Edge TTS with hardcoded JennyNeural
+            edgeTtsService
+              .generateAndDownloadSpeech(text)
+              .then(async (speechUri) => {
+                if (speechUri) {
+                  isSpeakingResponse = true;
+                  this.callbacks.onStateChanged?.('connected');
+                  await playbackService.playHavenResponse(speechUri);
+                  isSpeakingResponse = false;
+                  return;
+                }
+                throw new Error('Edge TTS speech generation returned null.');
+              })
+              .catch((err) => {
+                console.warn('[GeminiLive] Falling back to native natural female voice:', err);
+                useAppStore.getState().setOrbState('error');
+                setTimeout(() => {
+                  useAppStore.getState().setOrbState('idle');
+                }, 1000);
 
-            if (Platform.OS === 'web') {
-              this.speakWithWebSpeech(text);
-            } else {
-              this.speakWithNativeSpeech(text);
-            }
+                if (Platform.OS === 'web') {
+                  this.speakWithWebSpeech(text);
+                } else {
+                  this.speakWithNativeSpeech(text);
+                }
+              });
           });
       });
   },
@@ -731,6 +746,39 @@ export const geminiLiveService = {
       return data.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data || null;
     } catch (err) {
       console.warn('[Gemini TTS API] Fetch error:', err);
+      return null;
+    }
+  },
+
+  async fetchDeepgramSpeechAudio(text: string): Promise<string | null> {
+    const apiKey = CONFIG.deepgramApiKey;
+    if (!apiKey) return null;
+    const cleanText = text
+      .replace(/\p{Extended_Pictographic}/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleanText) return null;
+
+    try {
+      const model = AI_CONFIG.deepgramTtsModel || 'aura-asteria-en';
+      const url = `https://api.deepgram.com/v1/speak?model=${encodeURIComponent(model)}&encoding=linear16&sample_rate=24000&container=none`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Token ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ text: cleanText }),
+      });
+      if (!res.ok) {
+        console.warn(`[Deepgram TTS API] Status ${res.status}`);
+        return null;
+      }
+      const buffer = await res.arrayBuffer();
+      if (!buffer || buffer.byteLength === 0) return null;
+      return uint8ArrayToBase64(new Uint8Array(buffer));
+    } catch (err) {
+      console.warn('[Deepgram TTS API] Fetch error:', err);
       return null;
     }
   },
