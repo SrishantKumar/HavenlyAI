@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { MessageSquareText } from 'lucide-react-native';
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
+import { PALETTE, SPACING } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
-import Button from './Button';
+import { Heading, Body } from './Typography';
+import { SecondaryButton } from './SecondaryButton';
 
 const IconMessageSquareText = MessageSquareText as any;
 
@@ -16,68 +17,60 @@ interface EmptyStateProps {
 
 export const EmptyState: React.FC<EmptyStateProps> = ({
   title = 'Nothing here yet.',
-  message = "When you're ready, HavenlyAI is here to listen.",
+  message = "When you're ready, Haven is here to listen.",
   buttonTitle,
   onPress,
 }) => {
   const isDark = useAppStore((state) => state.theme === 'dark');
-  const colors = isDark ? COLORS.dark : COLORS.light;
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
   return (
     <View style={styles.container}>
-      <View style={[styles.iconWrapper, { backgroundColor: colors.secondary }]}>
-        <IconMessageSquareText color={colors.primary} size={32} />
+      <View style={[styles.iconWrapper, { backgroundColor: colors.tintSage }]}>
+        <IconMessageSquareText color={colors.primary} size={26} strokeWidth={1.5} />
       </View>
-      
-      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-      <Text style={[styles.message, { color: colors.textMuted }]}>{message}</Text>
-      
-      {buttonTitle && onPress && (
-        <Button
-          title={buttonTitle}
-          onPress={onPress}
-          variant="secondary"
-          size="medium"
-          style={styles.btn}
-        />
-      )}
+
+      <Heading variant="title" style={styles.title}>
+        {title}
+      </Heading>
+      <Body variant="body" tone="secondary" style={styles.message}>
+        {message}
+      </Body>
+
+      {buttonTitle && onPress ? (
+        <SecondaryButton title={buttonTitle} onPress={onPress} style={styles.btn} />
+      ) : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    padding: LAYOUT.spacing.xl,
+    padding: SPACING.xl,
     alignItems: 'center',
     justifyContent: 'center',
     flex: 1,
   },
   iconWrapper: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: LAYOUT.spacing.md,
+    marginBottom: SPACING.lg,
   },
   title: {
-    ...TYPOGRAPHY.h2,
-    fontWeight: '600',
-    marginBottom: LAYOUT.spacing.xs,
+    marginBottom: SPACING.xs,
     textAlign: 'center',
   },
   message: {
-    ...TYPOGRAPHY.body,
-    fontSize: 14,
-    color: '#6B7280',
     textAlign: 'center',
-    lineHeight: 20,
-    maxWidth: 240,
-    marginBottom: LAYOUT.spacing.lg,
+    maxWidth: 260,
+    marginBottom: SPACING.xl,
   },
   btn: {
-    alignSelf: 'auto',
-    paddingHorizontal: 20,
+    alignSelf: 'center',
   },
 });
+
 export default EmptyState;

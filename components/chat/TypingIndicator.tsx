@@ -1,35 +1,33 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
+import { PALETTE, RADII, SPACING, TYPE_SCALE } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 
 export const TypingIndicator: React.FC = () => {
   const isDark = useAppStore((state) => state.theme === 'dark');
-  const colors = isDark ? COLORS.dark : COLORS.light;
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
-  // Staggered animated values
-  const dot1 = useRef(new Animated.Value(0.3)).current;
-  const dot2 = useRef(new Animated.Value(0.3)).current;
-  const dot3 = useRef(new Animated.Value(0.3)).current;
+  const dot1 = useRef(new Animated.Value(0.35)).current;
+  const dot2 = useRef(new Animated.Value(0.35)).current;
+  const dot3 = useRef(new Animated.Value(0.35)).current;
 
   useEffect(() => {
-    const animateDot = (anim: Animated.Value, delay: number) => {
-      return Animated.loop(
+    const animateDot = (anim: Animated.Value, delay: number) =>
+      Animated.loop(
         Animated.sequence([
           Animated.delay(delay),
           Animated.timing(anim, {
             toValue: 1,
-            duration: 400,
+            duration: 450,
             useNativeDriver: true,
           }),
           Animated.timing(anim, {
-            toValue: 0.3,
-            duration: 400,
+            toValue: 0.35,
+            duration: 450,
             useNativeDriver: true,
           }),
         ])
       );
-    };
 
     const anim1 = animateDot(dot1, 0);
     const anim2 = animateDot(dot2, 200);
@@ -48,9 +46,18 @@ export const TypingIndicator: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.bubble, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Text style={[styles.thinkingText, { color: colors.textMuted }]}>
-          HavenlyAI is thinking
+      <View
+        style={[
+          styles.bubble,
+          { backgroundColor: colors.surfaceSubtle, borderColor: colors.hairline },
+        ]}
+      >
+        <Text
+          allowFontScaling
+          maxFontSizeMultiplier={1.25}
+          style={[TYPE_SCALE.captionRegular, { color: colors.textMuted, marginRight: 8 }]}
+        >
+          Haven is thinking
         </Text>
         <View style={styles.dotsRow}>
           <Animated.View style={[styles.dot, { backgroundColor: colors.primary, opacity: dot1 }]} />
@@ -65,28 +72,17 @@ export const TypingIndicator: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     alignSelf: 'flex-start',
-    marginVertical: LAYOUT.spacing.sm,
-    maxWidth: '80%',
+    marginVertical: SPACING.sm,
+    maxWidth: '78%',
   },
   bubble: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: LAYOUT.borderRadius.medium,
-    borderBottomLeftRadius: 4,
+    borderRadius: RADII.md,
+    borderBottomLeftRadius: 6,
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderWidth: 1,
-    shadowColor: 'rgba(0,0,0,0.01)',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.8,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  thinkingText: {
-    ...TYPOGRAPHY.caption,
-    fontSize: 13,
-    fontWeight: '500',
-    marginRight: 8,
   },
   dotsRow: {
     flexDirection: 'row',
@@ -99,4 +95,5 @@ const styles = StyleSheet.create({
     marginHorizontal: 2,
   },
 });
+
 export default TypingIndicator;

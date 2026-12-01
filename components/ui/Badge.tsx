@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
+import { PALETTE, RADII, TYPE_SCALE } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 
 interface BadgeProps {
@@ -17,15 +17,15 @@ export const Badge: React.FC<BadgeProps> = ({
   style,
 }) => {
   const isDark = useAppStore((s) => s.theme === 'dark');
-  const colors = isDark ? COLORS.dark : COLORS.light;
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
   const getColors = () => {
     switch (variant) {
       case 'gold':
         return {
-          bg: isDark ? 'rgba(251, 191, 36, 0.16)' : 'rgba(245, 158, 11, 0.14)',
-          text: colors.xpGold,
-          border: isDark ? 'rgba(251, 191, 36, 0.3)' : 'rgba(245, 158, 11, 0.25)',
+          bg: colors.accentClayTint,
+          text: colors.accentClay,
+          border: 'transparent',
         };
       case 'success':
         return {
@@ -35,22 +35,22 @@ export const Badge: React.FC<BadgeProps> = ({
         };
       case 'locked':
         return {
-          bg: isDark ? 'rgba(39, 39, 42, 0.6)' : 'rgba(229, 231, 235, 0.6)',
+          bg: colors.surfaceSubtle,
           text: colors.textMuted,
-          border: 'transparent',
+          border: colors.hairline,
         };
       case 'subtle':
         return {
-          bg: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
+          bg: colors.secondary,
           text: colors.textMuted,
           border: 'transparent',
         };
       case 'primary':
       default:
         return {
-          bg: isDark ? 'rgba(129, 140, 248, 0.18)' : 'rgba(99, 102, 241, 0.12)',
+          bg: colors.tintSage,
           text: colors.primary,
-          border: isDark ? 'rgba(129, 140, 248, 0.3)' : 'rgba(99, 102, 241, 0.2)',
+          border: 'transparent',
         };
     }
   };
@@ -64,12 +64,19 @@ export const Badge: React.FC<BadgeProps> = ({
         {
           backgroundColor: c.bg,
           borderColor: c.border,
+          borderWidth: c.border === 'transparent' ? 0 : 1,
         },
         style,
       ]}
     >
       {icon ? <View style={styles.icon}>{icon}</View> : null}
-      <Text style={[styles.text, { color: c.text }]}>{label}</Text>
+      <Text
+        allowFontScaling
+        maxFontSizeMultiplier={1.25}
+        style={[TYPE_SCALE.caption, { fontSize: 12, color: c.text }]}
+      >
+        {label}
+      </Text>
     </View>
   );
 };
@@ -79,21 +86,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: LAYOUT.borderRadius.small,
-    borderWidth: 1,
+    paddingHorizontal: 10,
+    borderRadius: RADII.full,
     alignSelf: 'flex-start',
   },
   icon: {
     marginRight: 4,
   },
-  text: {
-    ...TYPOGRAPHY.captionSmall,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-  },
 });
 
 export default Badge;
-

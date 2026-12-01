@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity, Text } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Mic, MicOff, X } from 'lucide-react-native';
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
+import { PALETTE, RADII, SHADOWS, SPACING } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 
 const IconMic = Mic as any;
@@ -22,42 +22,42 @@ export const LiveVoiceControls: React.FC<LiveVoiceControlsProps> = ({
   disabled = false,
 }) => {
   const isDark = useAppStore((state) => state.theme === 'dark');
-  const colors = isDark ? COLORS.dark : COLORS.light;
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
   return (
     <View style={styles.container}>
-      {/* Mute/Unmute microphone */}
       <TouchableOpacity
-        activeOpacity={0.7}
+        activeOpacity={0.75}
         onPress={onToggleMute}
         disabled={disabled}
         style={[
           styles.controlBtn,
-          { 
-            backgroundColor: isMuted ? colors.error : colors.secondary,
-            opacity: disabled ? 0.5 : 1
-          }
+          SHADOWS.soft,
+          {
+            backgroundColor: isMuted ? colors.supportTint : colors.surface,
+            borderColor: isMuted ? colors.support : colors.hairline,
+            opacity: disabled ? 0.5 : 1,
+          },
         ]}
         accessibilityLabel={isMuted ? 'Unmute microphone' : 'Mute microphone'}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: isMuted }}
       >
         {isMuted ? (
-          <IconMicOff color="#FFFFFF" size={24} />
+          <IconMicOff color={colors.support} size={22} strokeWidth={1.5} />
         ) : (
-          <IconMic color={colors.primary} size={24} />
+          <IconMic color={colors.primary} size={22} strokeWidth={1.5} />
         )}
       </TouchableOpacity>
 
-      {/* End conversation */}
       <TouchableOpacity
-        activeOpacity={0.7}
+        activeOpacity={0.8}
         onPress={onEndSession}
-        style={[styles.endBtn, { backgroundColor: colors.error }]}
+        style={[styles.endBtn, SHADOWS.soft, { backgroundColor: colors.support }]}
         accessibilityLabel="End voice conversation"
         accessibilityRole="button"
       >
-        <IconX color="#FFFFFF" size={28} />
+        <IconX color={colors.onPrimary} size={24} strokeWidth={1.5} />
       </TouchableOpacity>
     </View>
   );
@@ -68,34 +68,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: LAYOUT.spacing.lg,
+    paddingVertical: SPACING.lg,
     width: '100%',
+    gap: SPACING.xl,
   },
   controlBtn: {
     width: 56,
     height: 56,
-    borderRadius: 28,
+    borderRadius: RADII.full,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginHorizontal: LAYOUT.spacing.md,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
   },
   endBtn: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 64,
+    height: 64,
+    borderRadius: RADII.full,
     alignItems: 'center',
     justifyContent: 'center',
-    marginHorizontal: LAYOUT.spacing.md,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
   },
 });
+
 export default LiveVoiceControls;

@@ -1,14 +1,14 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Moon, Sun, ShieldAlert } from 'lucide-react-native';
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
+import { ArrowLeft, Moon, Sun, LifeBuoy } from 'lucide-react-native';
+import { PALETTE, RADII, SPACING, TYPE_SCALE } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 
 const IconArrowLeft = ArrowLeft as any;
 const IconMoon = Moon as any;
 const IconSun = Sun as any;
-const IconShieldAlert = ShieldAlert as any;
+const IconLifeBuoy = LifeBuoy as any;
 
 interface HeaderProps {
   title: string;
@@ -27,7 +27,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const router = useRouter();
   const { theme, setTheme, setShowSafetySupport } = useAppStore();
-  const colors = theme === 'dark' ? COLORS.dark : COLORS.light;
+  const colors = theme === 'dark' ? PALETTE.dark : PALETTE.light;
 
   const handleThemeToggle = () => {
     setTheme(theme === 'dark' ? 'light' : 'dark');
@@ -38,7 +38,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <View style={[styles.container, { borderBottomColor: colors.border }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.leftContainer}>
         {showBackButton && (
           <TouchableOpacity
@@ -47,10 +47,17 @@ export const Header: React.FC<HeaderProps> = ({
             accessibilityLabel="Go back"
             accessibilityRole="button"
           >
-            <IconArrowLeft color={colors.text} size={24} />
+            <IconArrowLeft color={colors.text} size={22} strokeWidth={1.5} />
           </TouchableOpacity>
         )}
-        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+        <Text
+          allowFontScaling
+          maxFontSizeMultiplier={1.3}
+          style={[TYPE_SCALE.title, { color: colors.text }]}
+          numberOfLines={1}
+        >
+          {title}
+        </Text>
       </View>
 
       <View style={styles.rightContainer}>
@@ -63,20 +70,27 @@ export const Header: React.FC<HeaderProps> = ({
             accessibilityRole="button"
           >
             {theme === 'dark' ? (
-              <IconSun color={colors.primary} size={22} />
+              <IconSun color={colors.primary} size={22} strokeWidth={1.5} />
             ) : (
-              <IconMoon color={colors.primary} size={22} />
+              <IconMoon color={colors.primary} size={22} strokeWidth={1.5} />
             )}
           </TouchableOpacity>
         )}
         {rightAction === 'safety' && (
           <TouchableOpacity
             onPress={onRightPress || handleSafetyPress}
-            style={styles.iconButton}
-            accessibilityLabel="Emergency support resources"
+            style={[styles.supportPill, { backgroundColor: colors.supportTint }]}
+            accessibilityLabel="Support and crisis resources"
             accessibilityRole="button"
           >
-            <IconShieldAlert color={colors.error} size={22} />
+            <IconLifeBuoy color={colors.support} size={16} strokeWidth={1.5} />
+            <Text
+              allowFontScaling
+              maxFontSizeMultiplier={1.25}
+              style={[TYPE_SCALE.caption, { color: colors.support, marginLeft: 5 }]}
+            >
+              Support
+            </Text>
           </TouchableOpacity>
         )}
       </View>
@@ -86,33 +100,47 @@ export const Header: React.FC<HeaderProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    height: 60,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: LAYOUT.spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: SPACING.screenPadding,
+    paddingVertical: SPACING.sm,
   },
   leftContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    paddingRight: SPACING.sm,
   },
   backButton: {
-    marginRight: LAYOUT.spacing.sm,
-    padding: 4,
-  },
-  title: {
-    ...TYPOGRAPHY.h2,
-    fontWeight: '600',
+    width: SPACING.minTapTarget,
+    height: SPACING.minTapTarget,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    marginRight: 2,
   },
   rightContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: SPACING.sm,
   },
   iconButton: {
-    padding: 8,
-    borderRadius: LAYOUT.borderRadius.small,
+    minWidth: SPACING.minTapTarget,
+    minHeight: SPACING.minTapTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: RADII.full,
+  },
+  supportPill: {
+    minHeight: 36,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 6,
+    borderRadius: RADII.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
+
 export default Header;

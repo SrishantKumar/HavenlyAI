@@ -160,9 +160,19 @@ export const geminiLiveService = {
       }));
     };
 
-    liveWs.onmessage = (event) => {
+    liveWs.onmessage = async (event) => {
       try {
-        const msg = JSON.parse(event.data as string);
+        let rawText: string;
+        if (typeof event.data === 'string') {
+          rawText = event.data;
+        } else if (typeof Blob !== 'undefined' && event.data instanceof Blob) {
+          rawText = await event.data.text();
+        } else if (event.data instanceof ArrayBuffer) {
+          rawText = new TextDecoder().decode(event.data);
+        } else {
+          rawText = String(event.data);
+        }
+        const msg = JSON.parse(rawText);
         if (msg.setupComplete) {
           console.log('Gemini Live WS: Setup complete, starting mic.');
           this.startSpeechRecognitionLoop();

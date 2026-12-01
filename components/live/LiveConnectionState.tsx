@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { VoiceSessionState } from '../../types';
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
+import { PALETTE, SPACING } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
+import { Heading, Body } from '../ui/Typography';
 
 interface LiveConnectionStateProps {
   state: VoiceSessionState;
@@ -11,69 +12,65 @@ interface LiveConnectionStateProps {
 
 export const LiveConnectionState: React.FC<LiveConnectionStateProps> = ({ state, subtext }) => {
   const isDark = useAppStore((state) => state.theme === 'dark');
-  const colors = isDark ? COLORS.dark : COLORS.light;
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
   const getStateText = (): string => {
     switch (state) {
       case 'idle':
-        return 'Ready to talk';
+        return 'Ready';
       case 'requesting':
-        return 'Creating your private sanctuary...';
+        return 'Preparing your space...';
       case 'connecting':
-        return 'Connecting to HavenlyAI...';
+        return 'Connecting...';
       case 'connected':
-        return "I'm listening.";
       case 'listening':
-        return 'Listening...';
-      case 'thinking':
-        return 'Understanding...';
-      case 'speaking':
-        return 'HavenlyAI is speaking';
       case 'interrupted':
-        return 'Listening...';
+        return 'Listening';
+      case 'thinking':
+        return 'Thinking';
+      case 'speaking':
+        return 'Haven is speaking';
       case 'reconnecting':
-        return 'Trying to reconnect...';
+        return 'Reconnecting...';
       case 'ended':
-        return 'Conversation ended';
+        return 'Session ended';
       case 'error':
-        return "We couldn't keep the conversation connected.";
+        return 'Connection interrupted';
       default:
-        return '';
+        return 'Ready';
     }
   };
 
   const getSubtext = (): string => {
-    if (subtext) {
-      return subtext;
-    }
+    if (subtext) return subtext;
     if (state === 'connected' || state === 'listening' || state === 'interrupted') {
-      return '"Take your time."';
+      return 'Take your time. Speak whenever you are ready.';
     }
     if (state === 'thinking') {
-      return 'Processing your thoughts...';
+      return 'Reflecting on what you shared...';
     }
     if (state === 'reconnecting') {
-      // Reassuring copy
-      return 'Hang tight, we are finding our path back.';
+      return 'Finding our way back...';
     }
     return '';
   };
 
   const showLoading = state === 'requesting' || state === 'connecting' || state === 'reconnecting';
+  const helper = getSubtext();
 
   return (
     <View style={styles.container}>
-      {showLoading && (
-        <ActivityIndicator 
-          size="small" 
-          color={colors.primary} 
-          style={styles.spinner} 
-        />
-      )}
-      <Text style={[styles.mainText, { color: colors.text }]}>{getStateText()}</Text>
-      {getSubtext() !== '' && (
-        <Text style={[styles.subText, { color: colors.textMuted }]} numberOfLines={2}>{getSubtext()}</Text>
-      )}
+      {showLoading ? (
+        <ActivityIndicator size="small" color={colors.primary} style={styles.spinner} />
+      ) : null}
+      <Heading variant="title" style={styles.mainText}>
+        {getStateText()}
+      </Heading>
+      {helper ? (
+        <Body variant="body" tone="secondary" style={styles.subText} numberOfLines={2}>
+          {helper}
+        </Body>
+      ) : null}
     </View>
   );
 };
@@ -81,23 +78,22 @@ export const LiveConnectionState: React.FC<LiveConnectionStateProps> = ({ state,
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    marginVertical: LAYOUT.spacing.md,
-    height: 60,
+    marginTop: SPACING.md,
+    marginBottom: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    minHeight: 68,
   },
   spinner: {
-    marginBottom: LAYOUT.spacing.xs,
+    marginBottom: SPACING.xs,
   },
   mainText: {
-    ...TYPOGRAPHY.h2,
-    fontWeight: '600',
     textAlign: 'center',
   },
   subText: {
-    ...TYPOGRAPHY.caption,
-    fontSize: 14,
-    fontStyle: 'italic',
-    marginTop: 4,
+    marginTop: SPACING.xs,
     textAlign: 'center',
+    maxWidth: 280,
   },
 });
+
 export default LiveConnectionState;

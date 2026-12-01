@@ -1,14 +1,15 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
-
-const IconChevronDown = ChevronDown as any;
-const IconChevronUp = ChevronUp as any;
+import { PALETTE, RADII, SPACING } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
+import { Body } from '../ui/Typography';
 import HavenlyOrb from '../havenly/HavenlyOrb';
 import LiveConnectionState from './LiveConnectionState';
 import LiveVoiceControls from './LiveVoiceControls';
+
+const IconChevronDown = ChevronDown as any;
+const IconChevronUp = ChevronUp as any;
 
 interface LiveVoiceRoomProps {
   onEndSession: () => void;
@@ -19,11 +20,11 @@ export const LiveVoiceRoom: React.FC<LiveVoiceRoomProps> = ({
   onEndSession,
   transcript,
 }) => {
-  const { voiceSessionState, isMuted, setIsMuted } = useAppStore();
-  const isDark = useAppStore((state) => state.theme === 'dark');
-  const colors = isDark ? COLORS.dark : COLORS.light;
+  const { voiceSessionState, isMuted, setIsMuted, theme } = useAppStore();
+  const isDark = theme === 'dark';
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
-  const [showTranscript, setShowTranscript] = useState(true);
+  const [showTranscript, setShowTranscript] = useState(false);
 
   const handleToggleMute = () => {
     setIsMuted(!isMuted);
@@ -35,56 +36,64 @@ export const LiveVoiceRoom: React.FC<LiveVoiceRoomProps> = ({
     <View style={styles.container}>
       {/* Central Sanctuary Display */}
       <View style={styles.sanctuaryArea}>
-        <HavenlyOrb size={150} />
+        <HavenlyOrb size={156} />
         <LiveConnectionState state={voiceSessionState} subtext={latestTranscript} />
       </View>
 
       {/* Collapsible Transcript Section */}
-      <View style={[styles.transcriptContainer, { borderTopColor: colors.border }]}>
+      <View
+        style={[
+          styles.transcriptContainer,
+          { backgroundColor: colors.surfaceSubtle, borderColor: colors.hairline },
+        ]}
+      >
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={() => setShowTranscript(!showTranscript)}
           style={styles.transcriptHeader}
+          accessibilityRole="button"
+          accessibilityLabel="Toggle live transcript"
         >
-          <Text style={[styles.transcriptTitle, { color: colors.text }]}>
-            Live Transcript (Optional)
-          </Text>
+          <Body variant="caption" tone="secondary">
+            Live transcript
+          </Body>
           {showTranscript ? (
-            <IconChevronDown color={colors.text} size={20} />
+            <IconChevronUp color={colors.textMuted} size={18} strokeWidth={1.5} />
           ) : (
-            <IconChevronUp color={colors.text} size={20} />
+            <IconChevronDown color={colors.textMuted} size={18} strokeWidth={1.5} />
           )}
         </TouchableOpacity>
 
-        {showTranscript && (
+        {showTranscript ? (
           <ScrollView
-            style={[styles.scrollArea, { backgroundColor: colors.background }]}
+            style={styles.scrollArea}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
             {transcript.length === 0 ? (
-              <Text style={[styles.emptyTranscriptText, { color: colors.textMuted }]}>
-                Speak to start the conversation transcript...
-              </Text>
+              <Body variant="captionRegular" tone="secondary" style={styles.emptyTranscriptText}>
+                Speak whenever you are ready.
+              </Body>
             ) : (
               transcript.map((item, idx) => (
                 <View key={idx} style={styles.transcriptLine}>
-                  <Text
+                  <Body
+                    variant="caption"
                     style={[
                       styles.roleText,
-                      { color: item.role === 'user' ? colors.primary : colors.cyanAccent },
+                      { color: item.role === 'user' ? colors.primary : colors.accentClay },
                     ]}
                   >
-                    {item.role === 'user' ? 'You: ' : 'HavenlyAI: '}
-                  </Text>
-                  <Text style={[styles.lineText, { color: colors.text }]}>
+                    {item.role === 'user' ? 'You' : 'Haven'}
+                  </Body>
+                  <Body variant="captionRegular" style={styles.lineText}>
                     {item.text}
-                  </Text>
+                  </Body>
                 </View>
               ))
             )}
           </ScrollView>
-        )}
+        ) : null}
       </View>
 
       {/* Control Actions Panel */}
@@ -106,58 +115,50 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   sanctuaryArea: {
-    flex: 1.2,
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     width: '100%',
+    paddingTop: SPACING.md,
   },
   transcriptContainer: {
     width: '100%',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    maxHeight: 180,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: SPACING.sm,
   },
   transcriptHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: LAYOUT.spacing.sm,
-    paddingHorizontal: LAYOUT.spacing.md,
-  },
-  transcriptTitle: {
-    ...TYPOGRAPHY.caption,
-    fontSize: 13,
-    fontWeight: '600',
+    minHeight: SPACING.minTapTarget,
+    paddingHorizontal: SPACING.lg,
   },
   scrollArea: {
-    height: 120,
+    maxHeight: 132,
     width: '100%',
   },
   scrollContent: {
-    padding: LAYOUT.spacing.md,
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.md,
   },
   emptyTranscriptText: {
-    ...TYPOGRAPHY.caption,
-    fontSize: 12,
     textAlign: 'center',
-    fontStyle: 'italic',
-    marginTop: LAYOUT.spacing.sm,
+    paddingVertical: SPACING.sm,
   },
   transcriptLine: {
     flexDirection: 'row',
-    marginBottom: 8,
+    marginBottom: SPACING.sm,
     alignItems: 'flex-start',
+    gap: SPACING.sm,
   },
   roleText: {
-    ...TYPOGRAPHY.caption,
-    fontSize: 13,
-    fontWeight: '700',
-    minWidth: 80,
+    minWidth: 48,
   },
   lineText: {
-    ...TYPOGRAPHY.body,
-    fontSize: 13,
     flex: 1,
-    lineHeight: 18,
   },
 });
+
 export default LiveVoiceRoom;

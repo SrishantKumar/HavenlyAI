@@ -1,29 +1,36 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search, Archive, MessageSquare, Mic, Phone, ChevronRight, Flame, Sparkles, CheckCircle2 } from 'lucide-react-native';
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
-import { useAppStore } from '../../store/useAppStore';
-import { useQuestStore } from '../../store/useQuestStore';
+import { View, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
+import {
+  Search,
+  Archive,
+  MessageSquare,
+  Mic,
+  Flame,
+  Sparkles,
+  Check,
+} from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 
-const IconSearch = Search as any;
-const IconArchive = Archive as any;
-const IconMessageSquare = MessageSquare as any;
-const IconMic = Mic as any;
-const IconPhone = Phone as any;
-const IconChevronRight = ChevronRight as any;
-const IconFlame = Flame as any;
-const IconSparkles = Sparkles as any;
-const IconCheckCircle2 = CheckCircle2 as any;
-
+import { PALETTE, RADII, SHADOWS, SPACING, TYPE_SCALE } from '../../theme';
+import { useAppStore } from '../../store/useAppStore';
+import { useQuestStore } from '../../store/useQuestStore';
 import { chatService } from '../../services/chat/chatService';
 import { formatFriendlyDate } from '../../utils/formatters';
+import Screen from '../../components/ui/Screen';
+import { Heading, Body } from '../../components/ui/Typography';
 import Header from '../../components/ui/Header';
 import ConfirmationModal from '../../components/ui/ConfirmationModal';
 import EmptyState from '../../components/ui/EmptyState';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
+
+const IconSearch = Search as any;
+const IconArchive = Archive as any;
+const IconMessageSquare = MessageSquare as any;
+const IconMic = Mic as any;
+const IconFlame = Flame as any;
+const IconSparkles = Sparkles as any;
+const IconCheck = Check as any;
 
 type HistoryTab = 'all' | 'quests' | 'text' | 'voice';
 
@@ -31,26 +38,20 @@ export default function HistoryScreen() {
   const router = useRouter();
   const { theme, conversations, setConversations, archiveConversation } = useAppStore();
   const { streak, longestStreak, completedQuestIds, history: questHistory } = useQuestStore();
-  const colors = theme === 'dark' ? COLORS.dark : COLORS.light;
   const isDark = theme === 'dark';
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
   const [activeTab, setActiveTab] = useState<HistoryTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  // Archival modal state
   const [archiveModalVisible, setArchiveModalVisible] = useState(false);
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
 
   const loadHistory = async () => {
-    setLoading(true);
     try {
       const list = await chatService.getConversations();
       setConversations(list);
     } catch (e) {
       console.warn(e);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -76,14 +77,12 @@ export default function HistoryScreen() {
     }
   };
 
-  // 7-day Streak Calendar calculation
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const today = new Date();
   const weekDays = Array.from({ length: 7 }).map((_, i) => {
     const d = new Date();
     d.setDate(today.getDate() - (6 - i));
     const isToday = i === 6;
-    // Mark active if within the current streak days
     const daysAgo = 6 - i;
     const isActive = streak > 0 && daysAgo < streak;
     return {
@@ -94,7 +93,6 @@ export default function HistoryScreen() {
     };
   });
 
-  // Weekly mood arc mock data (calmness index across week)
   const moodArcData = [
     { day: 'M', score: 65 },
     { day: 'T', score: 72 },
@@ -105,7 +103,6 @@ export default function HistoryScreen() {
     { day: 'S', score: 88 },
   ];
 
-  // Filter history
   const filteredConversations = conversations.filter((c) => {
     const matchesSearch =
       c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -118,480 +115,542 @@ export default function HistoryScreen() {
   });
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
-      <Header title="Journey & Reflections" rightAction="safety" />
+    <Screen scroll hasTabBar contentContainerStyle={styles.scrollContent}>
+      <View style={styles.headerBleed}>
+        <Header title="History" rightAction="safety" />
+      </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Top Gamification Summary Cards */}
-        <View style={styles.metricsRow}>
-          {/* Quests Completed Count Card */}
-          <Card style={styles.metricCard} variant="elevated">
-            <View style={styles.metricHeader}>
-              <IconSparkles color={colors.primary} size={16} />
-              <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Quests Done</Text>
-            </View>
-            <Text style={[styles.metricValue, { color: colors.text }]}>
-              {completedQuestIds.length}
-            </Text>
-            <Text style={[styles.metricSubtext, { color: colors.success }]}>
-              {questHistory.length > 0 ? `${questHistory.length} total sessions` : 'Begin today'}
-            </Text>
-          </Card>
+      {/* Lightened Summary Row */}
+      <View style={styles.metricsRow}>
+        <Card style={styles.metricCard} variant="subtle">
+          <View style={styles.metricHeader}>
+            <IconSparkles color={colors.primary} size={15} strokeWidth={1.5} />
+            <Body variant="caption" tone="secondary" style={{ marginLeft: 6 }}>
+              Quests done
+            </Body>
+          </View>
+          <Heading variant="display" style={styles.metricValue}>
+            {completedQuestIds.length}
+          </Heading>
+          <Body variant="captionRegular" tone="secondary">
+            {questHistory.length > 0 ? `${questHistory.length} sessions` : 'Begin today'}
+          </Body>
+        </Card>
 
-          {/* Current & Longest Streak */}
-          <Card style={styles.metricCard} variant="elevated">
-            <View style={styles.metricHeader}>
-              <IconFlame color={colors.streak} size={16} />
-              <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Current Streak</Text>
-            </View>
-            <Text style={[styles.metricValue, { color: colors.streak }]}>
-              {streak} <Text style={{ fontSize: 14, fontWeight: '500' }}>days</Text>
-            </Text>
-            <Text style={[styles.metricSubtext, { color: colors.textMuted }]}>
-              Best: {longestStreak} days
-            </Text>
-          </Card>
+        <Card style={styles.metricCard} variant="subtle">
+          <View style={styles.metricHeader}>
+            <IconFlame color={colors.accentClay} size={15} strokeWidth={1.5} />
+            <Body variant="caption" tone="secondary" style={{ marginLeft: 6 }}>
+              Current streak
+            </Body>
+          </View>
+          <Heading variant="display" style={[styles.metricValue, { color: colors.accentClay }]}>
+            {streak}d
+          </Heading>
+          <Body variant="captionRegular" tone="secondary">
+            Best {longestStreak}d
+          </Body>
+        </Card>
+      </View>
+
+      {/* Weekly Presence */}
+      <Card style={styles.sectionCard} variant="elevated">
+        <View style={styles.cardHeaderRow}>
+          <Heading variant="headline">Weekly presence</Heading>
+          <Body variant="captionRegular" tone="secondary">
+            Last 7 days
+          </Body>
         </View>
 
-        {/* 7-Day Streak Calendar */}
-        <Card style={styles.calendarCard} variant="subtle">
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Weekly Presence</Text>
-          <View style={styles.calendarRow}>
-            {weekDays.map((item, idx) => (
-              <View key={idx} style={styles.dayCol}>
-                <Text style={[styles.dayInitial, { color: item.isToday ? colors.primary : colors.textMuted }]}>
-                  {item.dayInitial}
-                </Text>
-                <View
-                  style={[
-                    styles.dayCircle,
-                    {
-                      backgroundColor: item.isActive
-                        ? colors.streak
-                        : isDark
-                        ? 'rgba(255, 255, 255, 0.08)'
-                        : 'rgba(0, 0, 0, 0.06)',
-                      borderColor: item.isToday ? colors.primary : 'transparent',
-                      borderWidth: item.isToday ? 2 : 0,
-                    },
-                  ]}
-                >
-                  {item.isActive ? (
-                    <IconCheckCircle2 color="#FFFFFF" size={14} />
-                  ) : (
-                    <Text
-                      style={[
-                        styles.dayNumText,
-                        { color: item.isToday ? colors.primary : colors.textMuted },
-                      ]}
-                    >
-                      {item.dayNum}
-                    </Text>
-                  )}
-                </View>
-              </View>
-            ))}
-          </View>
-        </Card>
-
-        {/* Weekly Mood Arc Chart */}
-        <Card style={styles.moodArcCard} variant="elevated">
-          <View style={styles.moodArcHeader}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Calmness Arc</Text>
-            <Badge label="Past 7 Days" variant="primary" />
-          </View>
-          <View style={styles.chartContainer}>
-            {moodArcData.map((point, index) => {
-              const heightPercent = point.score;
-              return (
-                <View key={index} style={styles.barCol}>
-                  <View style={styles.barTrack}>
-                    <View
-                      style={[
-                        styles.barFill,
-                        {
-                          height: `${heightPercent}%`,
-                          backgroundColor:
-                            index === 6
-                              ? colors.primary
-                              : isDark
-                              ? 'rgba(129, 140, 248, 0.4)'
-                              : 'rgba(99, 102, 241, 0.3)',
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.barLabel, { color: colors.textMuted }]}>{point.day}</Text>
-                </View>
-              );
-            })}
-          </View>
-        </Card>
-
-        {/* Tab Filters */}
-        <View style={styles.tabFiltersRow}>
-          {(['all', 'quests', 'text', 'voice'] as HistoryTab[]).map((tab) => {
-            const isSelected = activeTab === tab;
-            return (
-              <TouchableOpacity
-                key={tab}
-                onPress={() => setActiveTab(tab)}
+        <View style={styles.calendarRow}>
+          {weekDays.map((item, idx) => (
+            <View
+              key={idx}
+              style={styles.dayCol}
+              accessibilityLabel={`${item.isToday ? 'Today' : item.dayInitial}, ${
+                item.isActive ? 'checked in' : 'not checked in'
+              }`}
+            >
+              <Body
+                variant="caption"
+                style={{
+                  color: item.isToday ? colors.primary : colors.textMuted,
+                  marginBottom: 6,
+                }}
+              >
+                {item.isToday ? 'Today' : item.dayInitial}
+              </Body>
+              <View
                 style={[
-                  styles.filterTab,
-                  {
-                    backgroundColor: isSelected
-                      ? colors.primary
-                      : isDark
-                      ? colors.surface
-                      : '#F3F4F6',
-                  },
+                  styles.dayCircle,
+                  item.isActive
+                    ? { backgroundColor: colors.primary, borderColor: colors.primary, borderWidth: 1.5 }
+                    : item.isToday
+                    ? { backgroundColor: colors.tintSage, borderColor: colors.primary, borderWidth: 2 }
+                    : { backgroundColor: 'transparent', borderColor: colors.hairline, borderWidth: 1.5 },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.filterTabText,
-                    { color: isSelected ? '#FFFFFF' : colors.textMuted },
-                  ]}
-                >
-                  {tab === 'all'
-                    ? 'All'
-                    : tab === 'quests'
-                    ? 'Quests'
-                    : tab === 'text'
-                    ? 'Chats'
-                    : 'Voice'}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+                {item.isActive ? (
+                  <IconCheck color={colors.onPrimary} size={15} strokeWidth={2} />
+                ) : (
+                  <Body
+                    variant="caption"
+                    style={{
+                      color: item.isToday ? colors.primary : colors.textMuted,
+                    }}
+                  >
+                    {item.dayNum}
+                  </Body>
+                )}
+              </View>
+            </View>
+          ))}
         </View>
 
-        {/* Quest History View */}
-        {activeTab === 'quests' && (
-          <View style={styles.listSection}>
-            {questHistory.length === 0 ? (
-              <EmptyState
-                title="No completed quests yet"
-                message="Complete your first grounding quest to see your mindful journey here."
-              />
-            ) : (
-              questHistory.map((item) => (
-                <Card key={item.id} style={styles.historyCard} variant="subtle">
-                  <View style={styles.questHistoryRow}>
-                    <View style={styles.questHistLeft}>
-                      <Text style={[styles.questHistTitle, { color: colors.text }]}>
-                        {item.questTitle}
-                      </Text>
-                      <Text style={[styles.questHistDate, { color: colors.textMuted }]}>
-                        {formatFriendlyDate(item.completedAt)} · {item.answers.length} observations
-                      </Text>
-                      {item.answers.slice(0, 3).map((ans, i) => (
-                        <Text key={i} style={[styles.ansSnippet, { color: colors.textMuted }]} numberOfLines={1}>
-                          • {ans}
-                        </Text>
-                      ))}
-                    </View>
-                    <Badge label={`+${item.xpEarned} XP`} variant="gold" />
-                  </View>
-                </Card>
-              ))
-            )}
+        <View style={styles.legendRow}>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
+            <Body variant="captionRegular" tone="secondary">
+              Active
+            </Body>
           </View>
-        )}
-
-        {/* Chat / Voice Conversations List */}
-        {activeTab !== 'quests' && (
-          <View style={styles.listSection}>
-            {/* Search Input */}
+          <View style={styles.legendItem}>
             <View
               style={[
-                styles.searchBar,
-                { backgroundColor: colors.surface, borderColor: colors.border },
+                styles.legendDot,
+                { backgroundColor: colors.tintSage, borderColor: colors.primary, borderWidth: 1.5 },
+              ]}
+            />
+            <Body variant="captionRegular" tone="secondary">
+              Today
+            </Body>
+          </View>
+          <View style={styles.legendItem}>
+            <View
+              style={[
+                styles.legendDot,
+                { backgroundColor: 'transparent', borderColor: colors.hairline, borderWidth: 1.5 },
+              ]}
+            />
+            <Body variant="captionRegular" tone="secondary">
+              Missed
+            </Body>
+          </View>
+        </View>
+      </Card>
+
+      {/* Calmness Arc Chart with Axis Labels & Values */}
+      <Card style={styles.sectionCard} variant="elevated">
+        <View style={styles.cardHeaderRow}>
+          <Heading variant="headline">Calmness arc</Heading>
+          <Badge label="Past 7 days" variant="primary" />
+        </View>
+
+        <View style={styles.chartWrapper}>
+          <View style={styles.yAxis}>
+            <Body variant="captionRegular" tone="secondary" style={styles.axisLabel}>
+              High
+            </Body>
+            <Body variant="captionRegular" tone="secondary" style={styles.axisLabel}>
+              Med
+            </Body>
+            <Body variant="captionRegular" tone="secondary" style={styles.axisLabel}>
+              Low
+            </Body>
+          </View>
+
+          <View style={styles.chartArea}>
+            <View style={[styles.guideLine, { top: 18, borderColor: colors.hairline }]} />
+            <View style={[styles.guideLine, { top: '50%', borderColor: colors.hairline }]} />
+            <View style={[styles.guideLine, { bottom: 24, borderColor: colors.hairline }]} />
+
+            <View style={styles.barsRow}>
+              {moodArcData.map((point, index) => {
+                const isLatest = index === moodArcData.length - 1;
+                return (
+                  <View key={index} style={styles.barCol}>
+                    <Body variant="captionRegular" tone="secondary" style={styles.barValue}>
+                      {point.score}
+                    </Body>
+                    <View style={styles.barTrack}>
+                      <View
+                        style={[
+                          styles.barFill,
+                          {
+                            height: `${point.score}%`,
+                            backgroundColor: isLatest
+                              ? colors.primary
+                              : isDark
+                              ? 'rgba(86, 163, 156, 0.38)'
+                              : colors.tintSage,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Body
+                      variant="caption"
+                      style={{
+                        color: isLatest ? colors.primary : colors.textMuted,
+                        marginTop: 6,
+                      }}
+                    >
+                      {point.day}
+                    </Body>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </Card>
+
+      {/* Segmented Control */}
+      <View
+        style={[
+          styles.segmentedControl,
+          { backgroundColor: colors.surfaceSubtle, borderColor: colors.hairline },
+        ]}
+      >
+        {(['all', 'quests', 'text', 'voice'] as HistoryTab[]).map((tab) => {
+          const isSelected = activeTab === tab;
+          const label =
+            tab === 'all' ? 'All' : tab === 'quests' ? 'Quests' : tab === 'text' ? 'Chats' : 'Voice';
+          return (
+            <TouchableOpacity
+              key={tab}
+              onPress={() => setActiveTab(tab)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isSelected }}
+              style={[
+                styles.segmentBtn,
+                isSelected ? [styles.segmentBtnActive, SHADOWS.soft, { backgroundColor: colors.surface }] : null,
               ]}
             >
-              <IconSearch color={colors.textMuted} size={18} style={{ marginRight: 8 }} />
-              <TextInput
-                style={[styles.searchInput, { color: colors.text }]}
-                placeholder="Search reflections..."
-                placeholderTextColor={colors.textMuted}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-              />
-            </View>
+              <Body
+                variant="caption"
+                style={{
+                  color: isSelected ? colors.primary : colors.textMuted,
+                }}
+              >
+                {label}
+              </Body>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
 
-            {filteredConversations.length === 0 ? (
-              <EmptyState
-                title="No reflections found"
-                message="Your spoken reflections and conversations will appear here."
-              />
-            ) : (
-              filteredConversations.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  activeOpacity={0.7}
-                  onPress={() =>
-                    router.push(item.type === 'text' ? `/chat/${item.id}` : '/(tabs)/voice')
-                  }
-                  style={[
-                    styles.conversationCard,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      shadowColor: colors.shadow,
-                    },
-                  ]}
-                >
-                  <View style={styles.convLeft}>
-                    <View style={styles.convTypeIcon}>
+      {/* Quest History */}
+      {activeTab === 'quests' ? (
+        <View style={styles.listSection}>
+          {questHistory.length === 0 ? (
+            <EmptyState
+              title="No completed quests yet"
+              message="Complete your first grounding quest to see your journey here."
+            />
+          ) : (
+            questHistory.map((item) => (
+              <Card key={item.id} style={styles.historyCard} variant="subtle">
+                <View style={styles.questHistoryRow}>
+                  <View style={styles.questHistLeft}>
+                    <Heading variant="headline">{item.questTitle}</Heading>
+                    <Body variant="captionRegular" tone="secondary" style={{ marginTop: 2 }}>
+                      {formatFriendlyDate(item.completedAt)} · {item.answers.length} observations
+                    </Body>
+                    {item.answers.slice(0, 2).map((ans, i) => (
+                      <Body
+                        key={i}
+                        variant="captionRegular"
+                        tone="secondary"
+                        numberOfLines={1}
+                        style={{ marginTop: 4 }}
+                      >
+                        • {ans}
+                      </Body>
+                    ))}
+                  </View>
+                  <Badge label={`+${item.xpEarned} XP`} variant="gold" />
+                </View>
+              </Card>
+            ))
+          )}
+        </View>
+      ) : (
+        <View style={styles.listSection}>
+          <View
+            style={[
+              styles.searchBar,
+              { backgroundColor: colors.surface, borderColor: colors.hairline },
+            ]}
+          >
+            <IconSearch color={colors.textMuted} size={18} strokeWidth={1.5} style={{ marginRight: 8 }} />
+            <TextInput
+              style={[TYPE_SCALE.body, styles.searchInput, { color: colors.text }]}
+              placeholder="Search reflections..."
+              placeholderTextColor={colors.textMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+          </View>
+
+          {filteredConversations.length === 0 ? (
+            <EmptyState
+              title="No reflections yet"
+              message="Your spoken reflections and conversations will appear here."
+            />
+          ) : (
+            filteredConversations.map((item) => (
+              <Card
+                key={item.id}
+                variant="subtle"
+                style={styles.conversationCard}
+              >
+                <View style={styles.convRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() =>
+                      router.push(item.type === 'text' ? `/chat/${item.id}` : '/(tabs)/voice')
+                    }
+                    style={styles.convLeft}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${item.type} reflection ${item.title}`}
+                  >
+                    <View style={[styles.convTypeIcon, { backgroundColor: colors.tintSage }]}>
                       {item.type === 'voice' ? (
-                        <IconMic color={colors.primary} size={18} />
+                        <IconMic color={colors.primary} size={18} strokeWidth={1.5} />
                       ) : (
-                        <IconMessageSquare color={colors.primary} size={18} />
+                        <IconMessageSquare color={colors.primary} size={18} strokeWidth={1.5} />
                       )}
                     </View>
                     <View style={styles.convDetails}>
-                      <Text style={[styles.convTitle, { color: colors.text }]} numberOfLines={1}>
+                      <Body variant="bodyMedium" numberOfLines={1}>
                         {item.title}
-                      </Text>
-                      <Text style={[styles.convDate, { color: colors.textMuted }]}>
-                        {formatFriendlyDate(item.createdAt)}
-                      </Text>
+                      </Body>
+                      <Body variant="captionRegular" tone="secondary">
+                        {formatFriendlyDate(item.createdAt)} · {item.type}
+                      </Body>
                     </View>
-                  </View>
+                  </TouchableOpacity>
 
                   <TouchableOpacity
                     onPress={() => triggerArchive(item.id)}
                     style={styles.archiveBtn}
+                    accessibilityRole="button"
                     accessibilityLabel="Archive reflection"
                   >
-                    <IconArchive color={colors.textMuted} size={18} />
+                    <IconArchive color={colors.textMuted} size={18} strokeWidth={1.5} />
                   </TouchableOpacity>
-                </TouchableOpacity>
-              ))
-            )}
-          </View>
-        )}
-      </ScrollView>
+                </View>
+              </Card>
+            ))
+          )}
+        </View>
+      )}
 
-      {/* Confirmation Modal for Archiving */}
       <ConfirmationModal
         visible={archiveModalVisible}
-        title="Archive Reflection?"
-        message="This reflection will be hidden from your active list. Havenly will still quietly retain the therapeutic context for emotional continuity."
+        title="Archive reflection?"
+        message="This reflection will be hidden from your active list while keeping your personal context."
         confirmLabel="Archive"
-        cancelLabel="Cancel"
         onConfirm={handleConfirmArchive}
-        onCancel={() => setArchiveModalVisible(false)}
+        onCancel={() => {
+          setArchiveModalVisible(false);
+          setSelectedConvId(null);
+        }}
       />
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
   scrollContent: {
-    paddingHorizontal: LAYOUT.spacing.lg,
-    paddingTop: LAYOUT.spacing.sm,
-    paddingBottom: LAYOUT.spacing.xl,
+    paddingTop: 0,
+  },
+  headerBleed: {
+    marginHorizontal: -SPACING.screenPadding,
   },
   metricsRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: LAYOUT.spacing.md,
+    gap: SPACING.md,
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.lg,
   },
   metricCard: {
     flex: 1,
-    padding: LAYOUT.spacing.md,
   },
   metricHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  metricLabel: {
-    fontSize: 12,
-    fontWeight: '600',
+    marginBottom: SPACING.xs,
   },
   metricValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    marginVertical: 2,
+    marginBottom: 2,
   },
-  metricSubtext: {
-    fontSize: 11,
-    fontWeight: '500',
+  sectionCard: {
+    marginBottom: SPACING.lg,
   },
-  calendarCard: {
-    padding: LAYOUT.spacing.md,
-    marginBottom: LAYOUT.spacing.md,
-  },
-  cardTitle: {
-    ...TYPOGRAPHY.h3,
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 10,
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.lg,
   },
   calendarRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    marginBottom: SPACING.md,
   },
   dayCol: {
     alignItems: 'center',
-    gap: 6,
-  },
-  dayInitial: {
-    fontSize: 11,
-    fontWeight: '700',
+    flex: 1,
   },
   dayCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayNumText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  moodArcCard: {
-    padding: LAYOUT.spacing.md,
-    marginBottom: LAYOUT.spacing.md,
-  },
-  moodArcHeader: {
+  legendRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
+    justifyContent: 'center',
+    gap: SPACING.lg,
+    paddingTop: SPACING.xs,
   },
-  chartContainer: {
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  chartWrapper: {
+    flexDirection: 'row',
+    height: 150,
+    alignItems: 'stretch',
+  },
+  yAxis: {
+    width: 34,
+    justifyContent: 'space-between',
+    paddingTop: 12,
+    paddingBottom: 22,
+  },
+  axisLabel: {
+    fontSize: 11,
+  },
+  chartArea: {
+    flex: 1,
+    position: 'relative',
+  },
+  guideLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  barsRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    height: 90,
-    paddingHorizontal: 8,
+    paddingLeft: SPACING.xs,
   },
   barCol: {
+    flex: 1,
     alignItems: 'center',
-    gap: 6,
     height: '100%',
     justifyContent: 'flex-end',
   },
+  barValue: {
+    fontSize: 11,
+    marginBottom: 4,
+  },
   barTrack: {
-    width: 14,
-    height: 65,
-    borderRadius: 7,
+    width: 18,
+    flex: 1,
     justifyContent: 'flex-end',
+    borderRadius: RADII.sm,
     overflow: 'hidden',
   },
   barFill: {
     width: '100%',
-    borderRadius: 7,
+    borderRadius: 6,
   },
-  barLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  tabFiltersRow: {
+  segmentedControl: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: LAYOUT.spacing.md,
+    borderRadius: RADII.full,
+    borderWidth: 1,
+    padding: 4,
+    marginBottom: SPACING.lg,
   },
-  filterTab: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: LAYOUT.borderRadius.full,
+  segmentBtn: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: RADII.full,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  filterTabText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
+  segmentBtnActive: {},
   listSection: {
-    marginBottom: LAYOUT.spacing.lg,
+    gap: SPACING.sm,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: LAYOUT.borderRadius.medium,
     borderWidth: 1,
-    marginBottom: LAYOUT.spacing.md,
+    borderRadius: RADII.md,
+    paddingHorizontal: SPACING.md,
+    minHeight: SPACING.minTapTarget,
+    marginBottom: SPACING.sm,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    paddingVertical: 8,
   },
   historyCard: {
-    padding: LAYOUT.spacing.md,
-    marginBottom: 8,
+    marginBottom: SPACING.sm,
   },
   questHistoryRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: SPACING.sm,
   },
   questHistLeft: {
     flex: 1,
-    marginRight: 8,
-  },
-  questHistTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  questHistDate: {
-    fontSize: 11,
-    marginBottom: 6,
-  },
-  ansSnippet: {
-    fontSize: 12,
-    lineHeight: 16,
   },
   conversationCard: {
+    paddingVertical: SPACING.md,
+  },
+  convRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: LAYOUT.spacing.md,
-    borderRadius: LAYOUT.borderRadius.large,
-    borderWidth: 1,
-    marginBottom: 8,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 2,
   },
   convLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    marginRight: 8,
+    paddingRight: SPACING.sm,
   },
   convTypeIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
-    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+    marginRight: SPACING.md,
   },
   convDetails: {
     flex: 1,
   },
-  convTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  convDate: {
-    fontSize: 11,
-    marginTop: 2,
-  },
   archiveBtn: {
-    padding: 8,
+    width: SPACING.minTapTarget,
+    height: SPACING.minTapTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

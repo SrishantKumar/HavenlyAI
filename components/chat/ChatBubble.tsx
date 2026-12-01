@@ -85,9 +85,14 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({ message }) => {
       <View
         style={[
           styles.bubble,
-          isUser 
-            ? { backgroundColor: colors.primary, borderBottomRightRadius: 4 }
-            : { backgroundColor: colors.surface, borderBottomLeftRadius: 4, borderColor: colors.border, borderWidth: 1 }
+          isUser
+            ? { backgroundColor: colors.primary, borderBottomRightRadius: 6 }
+            : {
+                backgroundColor: colors.surface,
+                borderBottomLeftRadius: 6,
+                borderColor: colors.border,
+                borderWidth: 1,
+              },
         ]}
       >
         {isVoice ? (

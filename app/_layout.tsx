@@ -3,6 +3,16 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, ActivityIndicator, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts } from 'expo-font';
+import {
+  Fraunces_500Medium,
+  Fraunces_600SemiBold,
+} from '@expo-google-fonts/fraunces';
+import {
+  Figtree_400Regular,
+  Figtree_500Medium,
+  Figtree_600SemiBold,
+} from '@expo-google-fonts/figtree';
 import { useAppStore } from '../store/useAppStore';
 import { authService } from '../services/auth/authService';
 import { COLORS } from '../constants/theme';
@@ -175,6 +185,22 @@ function MobileShell({ children }: { children: React.ReactNode }) {
 export default function RootLayout() {
   const theme = useAppStore((state) => state.theme);
   const isDark = theme === 'dark';
+  const [fontsLoaded, fontError] = useFonts({
+    Fraunces_500Medium,
+    Fraunces_600SemiBold,
+    Figtree_400Regular,
+    Figtree_500Medium,
+    Figtree_600SemiBold,
+  });
+
+  if (!fontsLoaded && !fontError) {
+    const colors = isDark ? COLORS.dark : COLORS.light;
+    return (
+      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="small" color={colors.primary} />
+      </View>
+    );
+  }
 
   return (
     <SafeAreaProvider>

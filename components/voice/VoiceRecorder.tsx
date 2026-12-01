@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
+import { AccessibilityInfo, View, Text, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 import { Mic, Pause, Play, Trash2, Send } from 'lucide-react-native';
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
+import { PALETTE, RADII, SHADOWS, SPACING, TYPE_SCALE } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 import { audioService } from '../../services/audio/audioService';
 import { formatDuration } from '../../utils/formatters';
+import { Heading, Body } from '../ui/Typography';
 
 const IconMic = Mic as any;
 const IconPause = Pause as any;
@@ -22,37 +23,42 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
   onCancel,
 }) => {
   const isDark = useAppStore((state) => state.theme === 'dark');
-  const colors = isDark ? COLORS.dark : COLORS.light;
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [duration, setDuration] = useState(0);
-  
+  const [reduceMotion, setReduceMotion] = useState(false);
+
   const timerRef = useRef<any>(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
-  // Start breathing animation for the mic button
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
+  }, []);
+
   useEffect(() => {
     let anim: Animated.CompositeAnimation | null = null;
-    if (isRecording && !isPaused) {
+    if (isRecording && !isPaused && !reduceMotion) {
       anim = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
-            toValue: 1.25,
-            duration: 1000,
+            toValue: 1.12,
+            duration: 1200,
             useNativeDriver: true,
           }),
           Animated.timing(pulseAnim, {
             toValue: 1.0,
-            duration: 1000,
+            duration: 1200,
             useNativeDriver: true,
           }),
         ])
       );
       anim.start();
     } else {
-      Animated.spring(pulseAnim, {
+      Animated.timing(pulseAnim, {
         toValue: 1.0,
+        duration: 180,
         useNativeDriver: true,
       }).start();
     }
@@ -60,7 +66,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
     return () => {
       if (anim) anim.stop();
     };
-  }, [isRecording, isPaused]);
+  }, [isRecording, isPaused, reduceMotion]);
 
   const handleStart = async () => {
     try {
@@ -68,9 +74,9 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
       setIsRecording(true);
       setIsPaused(false);
       setDuration(0);
-      
+
       timerRef.current = setInterval(() => {
-        setDuration(prev => prev + 1);
+        setDuration((prev) => prev + 1);
       }, 1000);
     } catch (e) {
       console.warn(e);
@@ -83,7 +89,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
         await audioService.resumeRecording();
         setIsPaused(false);
         timerRef.current = setInterval(() => {
-          setDuration(prev => prev + 1);
+          setDuration((prev) => prev + 1);
         }, 1000);
       } else {
         await audioService.pauseRecording();
@@ -101,7 +107,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
       const { uri, durationMs, transcript } = await audioService.stopRecording();
       setIsRecording(false);
       setIsPaused(false);
-      
+
       if (uri) {
         onRecordingComplete(uri, Math.max(1, Math.floor(durationMs / 1000)), transcript);
       }
@@ -113,7 +119,7 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
   const handleDiscard = async () => {
     if (timerRef.current) clearInterval(timerRef.current);
     try {
-      await audioService.stopRecording(); // Unloads & discards
+      await audioService.stopRecording();
       setIsRecording(false);
       setIsPaused(false);
       setDuration(0);
@@ -130,51 +136,73 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
   }, []);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Text style={[styles.title, { color: colors.text }]}>
-        {!isRecording ? 'Record a Voice Note' : isPaused ? 'Recording Paused' : 'Listening to you...'}
-      </Text>
-      
-      <Text style={[styles.duration, { color: colors.primary }]}>
+    <View
+      style={[
+        styles.container,
+        SHADOWS.soft,
+        {
+          backgroundColor: colors.surface,
+          borderColor: isDark ? colors.hairline : 'transparent',
+          borderWidth: isDark ? 1 : 0,
+        },
+      ]}
+    >
+      <Body variant="caption" tone="secondary" style={styles.title}>
+        {!isRecording ? 'Tap to record a reflection' : isPaused ? 'Recording paused' : 'Recording'}
+      </Body>
+
+      <Text
+        allowFontScaling
+        maxFontSizeMultiplier={1.25}
+        style={[TYPE_SCALE.display, styles.duration, { color: colors.text }]}
+      >
         {formatDuration(duration)}
       </Text>
 
       <View style={styles.controlsRow}>
         {isRecording ? (
           <>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={handleDiscard}
-              style={[styles.smallBtn, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}
+              style={[styles.smallBtn, { backgroundColor: colors.supportTint }]}
+              accessibilityRole="button"
               accessibilityLabel="Discard recording"
             >
-              <IconTrash2 color={colors.error} size={20} />
+              <IconTrash2 color={colors.support} size={20} strokeWidth={1.5} />
             </TouchableOpacity>
 
             <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
               <TouchableOpacity
                 onPress={handlePause}
-                style={[styles.mainBtn, { backgroundColor: colors.primary }]}
+                style={[styles.mainBtn, SHADOWS.soft, { backgroundColor: colors.primary }]}
+                accessibilityRole="button"
                 accessibilityLabel={isPaused ? 'Resume recording' : 'Pause recording'}
               >
-                {isPaused ? <IconPlay color="#FFFFFF" size={26} fill="#FFFFFF" /> : <IconPause color="#FFFFFF" size={26} />}
+                {isPaused ? (
+                  <IconPlay color={colors.onPrimary} size={24} strokeWidth={1.5} />
+                ) : (
+                  <IconPause color={colors.onPrimary} size={24} strokeWidth={1.5} />
+                )}
               </TouchableOpacity>
             </Animated.View>
 
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={handleStopAndSend}
-              style={[styles.smallBtn, { backgroundColor: colors.primaryLight }]}
+              style={[styles.smallBtn, { backgroundColor: colors.tintSage }]}
+              accessibilityRole="button"
               accessibilityLabel="Send voice note"
             >
-              <IconSend color={colors.primary} size={20} />
+              <IconSend color={colors.primary} size={20} strokeWidth={1.5} />
             </TouchableOpacity>
           </>
         ) : (
           <TouchableOpacity
             onPress={handleStart}
-            style={[styles.mainBtn, { backgroundColor: colors.primary }]}
+            style={[styles.mainBtn, SHADOWS.soft, { backgroundColor: colors.primary }]}
+            accessibilityRole="button"
             accessibilityLabel="Start voice recording"
           >
-            <IconMic color="#FFFFFF" size={28} />
+            <IconMic color={colors.onPrimary} size={26} strokeWidth={1.5} />
           </TouchableOpacity>
         )}
       </View>
@@ -184,22 +212,19 @@ export const VoiceRecorder: React.FC<VoiceRecorderProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    padding: LAYOUT.spacing.lg,
-    borderRadius: LAYOUT.borderRadius.large,
-    borderWidth: 1,
+    padding: SPACING.xl,
+    borderRadius: RADII.lg,
     alignItems: 'center',
     width: '100%',
   },
   title: {
-    ...TYPOGRAPHY.h2,
-    fontWeight: '600',
-    marginBottom: LAYOUT.spacing.sm,
+    marginBottom: SPACING.xs,
   },
   duration: {
-    ...TYPOGRAPHY.hero,
-    fontSize: 36,
-    fontWeight: '700',
-    marginBottom: LAYOUT.spacing.lg,
+    fontSize: 34,
+    lineHeight: 40,
+    marginBottom: SPACING.xl,
+    fontVariant: ['tabular-nums'],
   },
   controlsRow: {
     flexDirection: 'row',
@@ -213,19 +238,15 @@ const styles = StyleSheet.create({
     borderRadius: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    marginHorizontal: LAYOUT.spacing.lg,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
+    marginHorizontal: SPACING.xl,
   },
   smallBtn: {
-    width: 44,
-    height: 44,
+    width: SPACING.minTapTarget,
+    height: SPACING.minTapTarget,
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
 });
+
 export default VoiceRecorder;

@@ -1,6 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ViewStyle, TextStyle, View } from 'react-native';
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
+import { PALETTE, RADII, SPACING, TYPE_SCALE } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 
 interface ChipProps {
@@ -25,26 +25,34 @@ export const Chip: React.FC<ChipProps> = ({
   variant = 'default',
 }) => {
   const isDark = useAppStore((s) => s.theme === 'dark');
-  const colors = isDark ? COLORS.dark : COLORS.light;
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
   const isSmall = size === 'small';
 
   const getBackgroundColor = () => {
     if (selected) {
-      if (variant === 'accent') return colors.accent;
-      if (variant === 'success') return colors.success;
-      return colors.primary;
+      if (variant === 'accent') return colors.accentClayTint;
+      if (variant === 'success') return colors.successLight;
+      return colors.tintSage;
     }
-    return isDark ? 'rgba(39, 39, 42, 0.7)' : '#F3F4F6';
+    return colors.surface;
   };
 
   const getBorderColor = () => {
-    if (selected) return 'transparent';
-    return colors.border;
+    if (selected) {
+      if (variant === 'accent') return colors.accentClay;
+      if (variant === 'success') return colors.success;
+      return colors.primary;
+    }
+    return colors.hairline;
   };
 
   const getTextColor = () => {
-    if (selected) return '#FFFFFF';
+    if (selected) {
+      if (variant === 'accent') return colors.accentClay;
+      if (variant === 'success') return colors.success;
+      return colors.primary;
+    }
     return colors.text;
   };
 
@@ -52,10 +60,13 @@ export const Chip: React.FC<ChipProps> = ({
     <View style={styles.innerRow}>
       {icon ? <View style={styles.iconWrapper}>{icon}</View> : null}
       <Text
+        allowFontScaling
+        maxFontSizeMultiplier={1.25}
         style={[
-          styles.text,
+          isSmall ? TYPE_SCALE.caption : TYPE_SCALE.bodyMedium,
           {
-            fontSize: isSmall ? 12 : 14,
+            fontSize: isSmall ? 13 : 14,
+            lineHeight: isSmall ? 18 : 20,
             color: getTextColor(),
           },
           textStyle,
@@ -66,22 +77,25 @@ export const Chip: React.FC<ChipProps> = ({
     </View>
   );
 
+  const chipStyle = [
+    styles.chip,
+    {
+      minHeight: isSmall ? 36 : SPACING.minTapTarget,
+      paddingVertical: isSmall ? 6 : 10,
+      paddingHorizontal: isSmall ? 12 : 16,
+      borderRadius: RADII.full,
+      backgroundColor: getBackgroundColor(),
+      borderColor: getBorderColor(),
+    },
+    style,
+  ];
+
   if (onPress) {
     return (
       <TouchableOpacity
         activeOpacity={0.75}
         onPress={onPress}
-        style={[
-          styles.chip,
-          {
-            paddingVertical: isSmall ? 6 : 9,
-            paddingHorizontal: isSmall ? 10 : 14,
-            borderRadius: LAYOUT.borderRadius.full,
-            backgroundColor: getBackgroundColor(),
-            borderColor: getBorderColor(),
-          },
-          style,
-        ]}
+        style={chipStyle}
         accessibilityRole="button"
         accessibilityState={{ selected }}
       >
@@ -90,32 +104,14 @@ export const Chip: React.FC<ChipProps> = ({
     );
   }
 
-  return (
-    <View
-      style={[
-        styles.chip,
-        {
-          paddingVertical: isSmall ? 6 : 9,
-          paddingHorizontal: isSmall ? 10 : 14,
-          borderRadius: LAYOUT.borderRadius.full,
-          backgroundColor: getBackgroundColor(),
-          borderColor: getBorderColor(),
-        },
-        style,
-      ]}
-    >
-      {content}
-    </View>
-  );
+  return <View style={chipStyle}>{content}</View>;
 };
 
 const styles = StyleSheet.create({
   chip: {
     borderWidth: 1,
     alignSelf: 'flex-start',
-    minHeight: 32,
     justifyContent: 'center',
-    alignItems: 'center',
   },
   innerRow: {
     flexDirection: 'row',
@@ -124,11 +120,6 @@ const styles = StyleSheet.create({
   iconWrapper: {
     marginRight: 6,
   },
-  text: {
-    ...TYPOGRAPHY.caption,
-    fontWeight: '600',
-  },
 });
 
 export default Chip;
-

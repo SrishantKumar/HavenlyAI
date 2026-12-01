@@ -1,13 +1,17 @@
-import React from 'react';
-import { View, StyleSheet, ViewStyle } from 'react-native';
-import { COLORS, LAYOUT } from '../../constants/theme';
+import React, { useEffect, useState } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
+import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { LAYOUT } from '../../constants/theme';
+import { PALETTE, RADII, SHADOWS } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 
 interface CardProps {
   children: React.ReactNode;
   style?: ViewStyle | ViewStyle[];
-  variant?: 'elevated' | 'outlined' | 'subtle';
+  variant?: 'elevated' | 'outlined' | 'subtle' | 'tinted';
   padding?: keyof typeof LAYOUT.spacing;
+  onPress?: () => void;
+  accessibilityLabel?: string;
 }
 
 export const Card: React.FC<CardProps> = ({
@@ -15,9 +19,22 @@ export const Card: React.FC<CardProps> = ({
   style,
   variant = 'elevated',
   padding = 'md',
+  onPress,
+  accessibilityLabel,
 }) => {
   const isDark = useAppStore((s) => s.theme === 'dark');
-  const colors = isDark ? COLORS.dark : COLORS.light;
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
+  const scale = useSharedValue(1);
+  const [reduceMotion, setReduceMotion] = useState(false);
+
+  useEffect(() => {
+    if (!onPress) return;
+    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
+  }, [onPress]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
 
   const getVariantStyles = (): ViewStyle => {
     switch (variant) {
@@ -25,44 +42,61 @@ export const Card: React.FC<CardProps> = ({
         return {
           backgroundColor: 'transparent',
           borderWidth: 1,
-          borderColor: colors.border,
+          borderColor: colors.hairline,
         };
       case 'subtle':
         return {
           backgroundColor: colors.surfaceSubtle,
-          borderWidth: 1,
-          borderColor: colors.borderSubtle,
+          borderWidth: 0,
+        };
+      case 'tinted':
+        return {
+          backgroundColor: colors.tintSage,
+          borderWidth: 0,
         };
       case 'elevated':
       default:
         return {
           backgroundColor: colors.surface,
-          borderWidth: 1,
-          borderColor: colors.border,
-          shadowColor: colors.shadow,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: isDark ? 0.4 : 0.08,
-          shadowRadius: 12,
-          elevation: 3,
+          borderWidth: isDark ? 1 : 0,
+          borderColor: isDark ? colors.hairline : 'transparent',
+          ...SHADOWS.soft,
         };
     }
   };
 
-  return (
-    <View
-      style={[
-        styles.card,
-        {
-          borderRadius: LAYOUT.borderRadius.large,
-          padding: LAYOUT.spacing[padding],
-        },
-        getVariantStyles(),
-        style,
-      ]}
-    >
-      {children}
-    </View>
-  );
+  const cardStyle = [
+    styles.card,
+    {
+      borderRadius: RADII.md,
+      padding: LAYOUT.spacing[padding],
+    },
+    getVariantStyles(),
+    style,
+  ];
+
+  if (onPress) {
+    return (
+      <Reanimated.View style={animatedStyle}>
+        <Pressable
+          onPress={onPress}
+          onPressIn={() => {
+            if (!reduceMotion) scale.value = withTiming(0.98, { duration: 120 });
+          }}
+          onPressOut={() => {
+            if (!reduceMotion) scale.value = withTiming(1, { duration: 160 });
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          style={cardStyle}
+        >
+          {children}
+        </Pressable>
+      </Reanimated.View>
+    );
+  }
+
+  return <View style={cardStyle}>{children}</View>;
 };
 
 const styles = StyleSheet.create({
@@ -72,4 +106,3 @@ const styles = StyleSheet.create({
 });
 
 export default Card;
-

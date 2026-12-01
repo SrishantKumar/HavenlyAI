@@ -1,15 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
   Alert,
   ActivityIndicator,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   Settings,
@@ -25,20 +22,25 @@ import {
   Sparkles,
   Flame,
   Lock,
-  ShieldAlert,
+  LifeBuoy,
+  Award,
 } from 'lucide-react-native';
 import * as DocumentPicker from 'expo-document-picker';
 
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
+import { PALETTE, RADII, SPACING } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
-import { useQuestStore, calculateLevel, xpForLevel, xpForNextLevel } from '../../store/useQuestStore';
+import { useQuestStore, xpForLevel, xpForNextLevel } from '../../store/useQuestStore';
 import { BADGES } from '../../constants/quests';
 import { authService } from '../../services/auth/authService';
 import { maskPhoneNumber } from '../../utils/formatters';
+import Screen from '../../components/ui/Screen';
+import { Heading, Body } from '../../components/ui/Typography';
 import Header from '../../components/ui/Header';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import ProgressRing from '../../components/ui/ProgressRing';
+import SecondaryButton from '../../components/ui/SecondaryButton';
+import SectionHeader from '../../components/ui/SectionHeader';
 import { supabase } from '../../services/supabaseClient';
 import { generateUUID } from '../../utils/uuid';
 
@@ -55,14 +57,25 @@ const IconActivity = Activity as any;
 const IconSparkles = Sparkles as any;
 const IconFlame = Flame as any;
 const IconLock = Lock as any;
-const IconShieldAlert = ShieldAlert as any;
+const IconLifeBuoy = LifeBuoy as any;
+const IconAward = Award as any;
+
+function cleanDisplayName(raw?: string | null): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return 'Havenly Member';
+  const lower = trimmed.toLowerCase();
+  if (lower === 'testing' || lower === 'test' || lower === 'none' || lower === 'anonymous') {
+    return 'Havenly Member';
+  }
+  return trimmed;
+}
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { theme, user, phq4Score, behavioralTasksCompleted, resetAllData, setShowSafetySupport } = useAppStore();
+  const { theme, user, phq4Score, resetAllData, setShowSafetySupport } = useAppStore();
   const { xp, level, streak, longestStreak, unlockedBadgeIds } = useQuestStore();
-  const colors = theme === 'dark' ? COLORS.dark : COLORS.light;
   const isDark = theme === 'dark';
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [medicalRecords, setMedicalRecords] = useState<string[]>([]);
@@ -72,7 +85,9 @@ export default function ProfileScreen() {
   const fetchRecords = async () => {
     try {
       setLoadingRecords(true);
-      const { data: { user: authUser } } = await supabase.auth.getUser();
+      const {
+        data: { user: authUser },
+      } = await supabase.auth.getUser();
       const effectiveUserId = authUser?.id || user?.id;
       if (!effectiveUserId) return;
 
@@ -99,7 +114,9 @@ export default function ProfileScreen() {
   const uploadPdfFile = async (fileBlob: Blob | File, originalName?: string) => {
     setUploadingPdf(true);
     try {
-      const { data: { user: authUser } } = await supabase.auth.getUser();
+      const {
+        data: { user: authUser },
+      } = await supabase.auth.getUser();
       const effectiveUserId = authUser?.id || user?.id;
       if (!effectiveUserId) {
         throw new Error('Please log in to upload medical documents.');
@@ -120,15 +137,15 @@ export default function ProfileScreen() {
         const fallbackName = originalName || `record_${fileId.slice(0, 8)}.pdf`;
         setMedicalRecords((prev) => [fallbackName, ...prev]);
         Alert.alert(
-          'Medical Record Saved',
-          `Document "${fallbackName}" attached locally for background empathy.`
+          'Document Saved',
+          `Document "${fallbackName}" attached locally for personal context.`
         );
         return;
       }
 
       Alert.alert(
-        'Medical Record Saved',
-        'Your PDF has been encrypted and stored behind Row-Level Security. HavenlyAI uses this exclusively to inform empathetic context with ZERO diagnostic logic.'
+        'Document Saved',
+        'Your PDF has been encrypted and stored securely for your personal context.'
       );
 
       await fetchRecords();
@@ -185,562 +202,477 @@ export default function ProfileScreen() {
     }
   };
 
-  // Level & XP math
   const currentLevel = level || 1;
   const levelBase = xpForLevel(currentLevel);
   const nextLevelBase = xpForNextLevel(currentLevel);
   const xpSpan = Math.max(1, nextLevelBase - levelBase);
   const xpInto = Math.max(0, xp - levelBase);
   const levelProgressRatio = Math.min(1, xpInto / xpSpan);
-
   const unlockedSet = new Set(unlockedBadgeIds || []);
+
+  const displayName = cleanDisplayName(user?.name);
+  const displayEmail =
+    user?.email && user.email.toLowerCase() !== 'anonymous' ? user.email : null;
+  const displayPhone = user?.phoneNumber ? maskPhoneNumber(user.phoneNumber) : null;
 
   const menuItems = [
     {
-      icon: <IconSettings color={colors.primary} size={20} />,
-      label: 'General Preferences',
+      icon: <IconSettings color={colors.primary} size={20} strokeWidth={1.5} />,
+      label: 'Preferences & Theme',
       route: '/settings?section=appearance',
     },
     {
-      icon: <IconEye color={colors.primary} size={20} />,
+      icon: <IconEye color={colors.primary} size={20} strokeWidth={1.5} />,
       label: 'Privacy & Data Control',
       route: '/settings?section=privacy',
     },
     {
-      icon: <IconShieldCheck color={colors.primary} size={20} />,
+      icon: <IconShieldCheck color={colors.primary} size={20} strokeWidth={1.5} />,
       label: 'Safety & Disclaimer',
       route: '/settings?section=safety',
     },
   ];
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
-      <Header title="Your Sanctuary" rightAction="safety" />
+    <Screen scroll hasTabBar contentContainerStyle={styles.scrollContent}>
+      <View style={styles.headerBleed}>
+        <Header title="Profile" rightAction="safety" />
+      </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* User Card */}
-        <Card style={styles.profileCard} variant="elevated">
-          <View style={[styles.avatarBox, { backgroundColor: colors.secondary }]}>
-            <IconUser color={colors.primary} size={36} />
-          </View>
-          <Text style={[styles.name, { color: colors.text }]}>{user?.name || 'Friend'}</Text>
-          <Text style={[styles.email, { color: colors.textMuted }]}>{user?.email || 'user@havenly.ai'}</Text>
-          <Text style={[styles.phone, { color: colors.textMuted }]}>
-            {maskPhoneNumber(user?.phoneNumber || '')}
-          </Text>
-        </Card>
+      {/* Clean Identity Header */}
+      <View style={styles.identitySection}>
+        <View style={[styles.avatarBox, { backgroundColor: colors.tintSage }]}>
+          <IconUser color={colors.primary} size={30} strokeWidth={1.5} />
+        </View>
+        <Heading variant="title" style={styles.name}>
+          {displayName}
+        </Heading>
+        {displayEmail ? (
+          <Body variant="captionRegular" tone="secondary">
+            {displayEmail}
+          </Body>
+        ) : null}
+        {displayPhone && displayPhone !== 'Not registered' ? (
+          <Body variant="captionRegular" tone="secondary" style={{ marginTop: 2 }}>
+            {displayPhone}
+          </Body>
+        ) : null}
+      </View>
 
-        {/* Level & XP Progress Card */}
-        <Card style={styles.levelCard} variant="elevated">
-          <View style={styles.levelCardHeader}>
-            <View style={styles.levelCardHeaderLeft}>
-              <ProgressRing
-                progress={levelProgressRatio}
-                size={54}
-                strokeWidth={4.5}
-                label={`L${currentLevel}`}
-              />
-              <View style={styles.levelMeta}>
-                <Text style={[styles.levelTitle, { color: colors.text }]}>Level {currentLevel}</Text>
-                <Text style={[styles.levelSubtext, { color: colors.textMuted }]}>
-                  {xpInto} / {xpSpan} XP to Level {currentLevel + 1}
-                </Text>
-              </View>
-            </View>
-            <Badge label={`${xp} Total XP`} variant="gold" />
-          </View>
-
-          {/* Progress Bar */}
-          <View style={[styles.progressBarTrack, { backgroundColor: colors.secondary }]}>
-            <View
-              style={[
-                styles.progressBarFill,
-                { width: `${Math.round(levelProgressRatio * 100)}%`, backgroundColor: colors.primary },
-              ]}
+      {/* Single Progress Block */}
+      <Card style={styles.progressCard} variant="elevated">
+        <View style={styles.levelCardHeader}>
+          <View style={styles.levelCardHeaderLeft}>
+            <ProgressRing
+              progress={levelProgressRatio}
+              size={52}
+              strokeWidth={4}
+              label={`L${currentLevel}`}
             />
-          </View>
-
-          <View style={styles.streakFooterRow}>
-            <View style={styles.streakFooterItem}>
-              <IconFlame color={colors.streak} size={16} style={{ marginRight: 4 }} />
-              <Text style={[styles.streakFooterText, { color: colors.text }]}>
-                {streak} Day Streak
-              </Text>
+            <View style={styles.levelMeta}>
+              <Heading variant="headline">Level {currentLevel}</Heading>
+              <Body variant="captionRegular" tone="secondary">
+                {xpInto} / {xpSpan} XP to Level {currentLevel + 1}
+              </Body>
             </View>
-            <Text style={[styles.longestStreakText, { color: colors.textMuted }]}>
-              Longest: {longestStreak} days
-            </Text>
           </View>
-        </Card>
+          <Badge label={`${xp} XP`} variant="gold" />
+        </View>
 
-        {/* Badges Grid (Locked badges greyed out) */}
-        <Card style={styles.badgesCard} variant="elevated">
-          <View style={styles.badgesHeaderRow}>
-            <View style={styles.badgesTitleRow}>
-              <IconSparkles color={colors.accent} size={18} style={{ marginRight: 6 }} />
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Badges & Milestones</Text>
-            </View>
-            <Badge
-              label={`${unlockedSet.size} / ${BADGES.length} Unlocked`}
-              variant="primary"
-            />
+        <View style={[styles.progressBarTrack, { backgroundColor: colors.secondary }]}>
+          <View
+            style={[
+              styles.progressBarFill,
+              {
+                width: `${Math.round(levelProgressRatio * 100)}%`,
+                backgroundColor: colors.primary,
+              },
+            ]}
+          />
+        </View>
+
+        <View style={styles.streakFooterRow}>
+          <View style={styles.streakFooterItem}>
+            <IconFlame color={colors.accentClay} size={15} strokeWidth={1.5} style={{ marginRight: 5 }} />
+            <Body variant="caption">{streak} day streak</Body>
           </View>
+          <Body variant="captionRegular" tone="secondary">
+            Best: {longestStreak} days
+          </Body>
+        </View>
+      </Card>
 
-          <View style={styles.badgesGrid}>
-            {BADGES.map((badge) => {
-              const isUnlocked = unlockedSet.has(badge.id);
-              return (
-                <View
-                  key={badge.id}
-                  style={[
-                    styles.badgeTile,
-                    {
-                      backgroundColor: isUnlocked
-                        ? isDark
-                          ? 'rgba(129, 140, 248, 0.12)'
-                          : 'rgba(99, 102, 241, 0.08)'
-                        : isDark
-                        ? 'rgba(39, 39, 42, 0.4)'
-                        : 'rgba(243, 244, 246, 0.7)',
-                      borderColor: isUnlocked
-                        ? colors.primary
-                        : isDark
-                        ? 'rgba(63, 63, 70, 0.4)'
-                        : 'rgba(229, 231, 235, 0.8)',
-                      opacity: isUnlocked ? 1 : 0.45,
-                    },
-                  ]}
-                >
-                  <View style={styles.badgeTileIconWrap}>
-                    <Text style={styles.badgeTileIcon}>{badge.icon}</Text>
-                    {!isUnlocked && (
-                      <View style={styles.lockOverlay}>
-                        <IconLock color={colors.textMuted} size={12} />
-                      </View>
+      {/* Badges Grid */}
+      <View style={styles.sectionBlock}>
+        <SectionHeader
+          title="Milestones"
+          right={<Badge label={`${unlockedSet.size} / ${BADGES.length}`} variant="primary" />}
+        />
+
+        <View style={styles.badgesGrid}>
+          {BADGES.map((badge) => {
+            const isUnlocked = unlockedSet.has(badge.id);
+            return (
+              <View
+                key={badge.id}
+                style={[
+                  styles.badgeTile,
+                  {
+                    backgroundColor: isUnlocked ? colors.tintSage : colors.surfaceSubtle,
+                    borderColor: isUnlocked ? colors.primary : colors.hairline,
+                  },
+                ]}
+                accessibilityLabel={`${badge.name}, ${isUnlocked ? 'unlocked' : 'locked'}`}
+              >
+                <View style={styles.badgeTopRow}>
+                  <View
+                    style={[
+                      styles.badgeIconCircle,
+                      {
+                        backgroundColor: isUnlocked ? colors.surface : colors.secondary,
+                      },
+                    ]}
+                  >
+                    {isUnlocked ? (
+                      <IconAward color={colors.primary} size={18} strokeWidth={1.5} />
+                    ) : (
+                      <IconLock color={colors.textMuted} size={16} strokeWidth={1.5} />
                     )}
                   </View>
-                  <Text
-                    style={[
-                      styles.badgeTileName,
-                      { color: isUnlocked ? colors.text : colors.textMuted },
-                    ]}
-                    numberOfLines={1}
+                  <Body
+                    variant="caption"
+                    style={{
+                      color: isUnlocked ? colors.primary : colors.textMuted,
+                    }}
                   >
-                    {badge.name}
-                  </Text>
-                  <Text
-                    style={[styles.badgeTileDesc, { color: colors.textMuted }]}
-                    numberOfLines={2}
-                  >
-                    {badge.description}
-                  </Text>
+                    {isUnlocked ? 'Unlocked' : 'Locked'}
+                  </Body>
                 </View>
-              );
-            })}
-          </View>
-        </Card>
 
-        {/* Safety Settings & Crisis Triage Access */}
-        <Card style={styles.safetyCard} variant="subtle">
-          <View style={styles.safetyHeader}>
-            <IconShieldAlert color={colors.error} size={20} style={{ marginRight: 8 }} />
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Crisis & Safety Controls</Text>
-          </View>
-          <Text style={[styles.safetyDesc, { color: colors.textMuted }]}>
-            Haven is an emotional companion, not a medical service. Immediate human support is always available 24/7.
-          </Text>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setShowSafetySupport(true)}
-            style={[styles.crisisBtn, { borderColor: colors.error }]}
-          >
-            <IconShieldAlert color={colors.error} size={16} style={{ marginRight: 6 }} />
-            <Text style={[styles.crisisBtnText, { color: colors.error }]}>
-              Open Emergency Support Resources
-            </Text>
-          </TouchableOpacity>
-        </Card>
-
-        {/* Clinical Baseline (PHQ-4) */}
-        <Card style={styles.sectionCard} variant="subtle">
-          <View style={styles.sectionHeaderRow}>
-            <View style={styles.sectionHeaderLeft}>
-              <IconActivity color={colors.primary} size={18} />
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Clinical Baseline (PHQ-4)</Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => router.push('/(onboarding)/assessment')}
-              style={[styles.smallActionBtn, { borderColor: colors.primary }]}
-            >
-              <Text style={[styles.smallActionBtnText, { color: colors.primary }]}>
-                {phq4Score !== null ? 'Update' : 'Take'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <Text style={[styles.baselineScoreText, { color: colors.text }]}>
-            {phq4Score !== null ? `Baseline Score: ${phq4Score} / 12` : 'Baseline not completed'}
-          </Text>
-          <Text style={[styles.sectionSubtitle, { color: colors.textMuted }]}>
-            Used to calibrate conversational pacing and emotional warmth.
-          </Text>
-        </Card>
-
-        {/* Medical / Therapy Records PDF Upload */}
-        <Card style={styles.sectionCard} variant="subtle">
-          <View style={styles.sectionHeaderRow}>
-            <View style={styles.sectionHeaderLeft}>
-              <IconFileText color={colors.primary} size={18} />
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Medical / Therapy Records</Text>
-            </View>
-          </View>
-          <Text style={[styles.sectionSubtitle, { color: colors.textMuted }]}>
-            Upload past therapy summaries so Haven understands your background trauma.
-          </Text>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleUploadMedicalPdf}
-            disabled={uploadingPdf}
-            style={[styles.uploadBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          >
-            {Platform.OS === 'web' && (
-              <input
-                ref={webFileInputRef}
-                type="file"
-                accept="application/pdf,.pdf"
-                onChange={handleWebFileChange}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  width: '100%',
-                  height: '100%',
-                  opacity: 0,
-                  cursor: 'pointer',
-                  zIndex: 10,
-                }}
-              />
-            )}
-            {uploadingPdf ? (
-              <ActivityIndicator color={colors.primary} />
-            ) : (
-              <>
-                <IconUploadCloud color={colors.primary} size={22} style={{ marginRight: 8 }} />
-                <Text style={[styles.uploadBtnText, { color: colors.text }]}>Upload History PDF</Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          {/* Uploaded Documents List */}
-          {loadingRecords ? (
-            <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 12 }} />
-          ) : medicalRecords.length > 0 ? (
-            <View style={styles.recordsList}>
-              {medicalRecords.map((filename, idx) => (
-                <View
-                  key={idx}
-                  style={[styles.recordItem, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                <Body
+                  variant="bodyMedium"
+                  style={{
+                    color: isUnlocked ? colors.text : colors.textMuted,
+                    marginBottom: 2,
+                  }}
+                  numberOfLines={1}
                 >
-                  <IconCheckCircle2 color={colors.success} size={16} style={{ marginRight: 6 }} />
-                  <Text style={[styles.recordItemText, { color: colors.text }]} numberOfLines={1}>
-                    {filename}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </Card>
-
-        {/* Menu list */}
-        <View style={styles.menuContainer}>
-          {menuItems.map((item, idx) => (
-            <TouchableOpacity
-              key={idx}
-              activeOpacity={0.7}
-              onPress={() => router.push(item.route as any)}
-              style={[styles.menuItem, { borderBottomColor: colors.border }]}
-            >
-              <View style={styles.menuItemLeft}>
-                {item.icon}
-                <Text style={[styles.menuItemLabel, { color: colors.text }]}>{item.label}</Text>
+                  {badge.name}
+                </Body>
+                <Body variant="captionRegular" tone="secondary" numberOfLines={2}>
+                  {badge.description}
+                </Body>
               </View>
-              <IconChevronRight color={colors.textMuted} size={18} />
-            </TouchableOpacity>
-          ))}
+            );
+          })}
+        </View>
+      </View>
 
-          {/* Logout Action */}
+      {/* Calm Support Entry */}
+      <Card style={styles.sectionCard} variant="subtle">
+        <View style={styles.sectionTitleRow}>
+          <IconLifeBuoy color={colors.support} size={18} strokeWidth={1.5} style={{ marginRight: 8 }} />
+          <Heading variant="headline">Support & resources</Heading>
+        </View>
+        <Body variant="captionRegular" tone="secondary" style={styles.sectionDesc}>
+          Haven is a calm companion, not a medical service. Human support is always available 24/7.
+        </Body>
+        <SecondaryButton
+          title="Open support resources"
+          onPress={() => setShowSafetySupport(true)}
+        />
+      </Card>
+
+      {/* Check-in Baseline */}
+      <Card style={styles.sectionCard} variant="subtle">
+        <View style={styles.baselineHeader}>
+          <View style={styles.sectionTitleRow}>
+            <IconActivity color={colors.primary} size={18} strokeWidth={1.5} style={{ marginRight: 8 }} />
+            <Heading variant="headline">Wellness baseline</Heading>
+          </View>
           <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={handleLogout}
-            style={[styles.menuItem, { borderBottomColor: colors.border }]}
+            onPress={() => router.push('/(onboarding)/assessment')}
+            style={[styles.smallActionBtn, { borderColor: colors.primary }]}
+            accessibilityRole="button"
           >
-            <View style={styles.menuItemLeft}>
-              <IconLogOut color={colors.error} size={20} />
-              <Text style={[styles.menuItemLabel, { color: colors.error }]}>Log Out</Text>
-            </View>
+            <Body variant="caption" tone="accent">
+              {phq4Score !== null ? 'Update' : 'Start'}
+            </Body>
           </TouchableOpacity>
         </View>
-      </ScrollView>
-    </SafeAreaView>
+        <Body variant="bodyMedium" style={{ marginBottom: 4 }}>
+          {phq4Score !== null ? `Score: ${phq4Score} / 12` : 'Not completed yet'}
+        </Body>
+        <Body variant="captionRegular" tone="secondary">
+          Helps tailor conversational pacing and tone.
+        </Body>
+      </Card>
+
+      {/* Personal Documents */}
+      <Card style={styles.sectionCard} variant="subtle">
+        <View style={styles.sectionTitleRow}>
+          <IconFileText color={colors.primary} size={18} strokeWidth={1.5} style={{ marginRight: 8 }} />
+          <Heading variant="headline">Personal records</Heading>
+        </View>
+        <Body variant="captionRegular" tone="secondary" style={styles.sectionDesc}>
+          Optional PDF summaries stored privately for your context.
+        </Body>
+
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={handleUploadMedicalPdf}
+          disabled={uploadingPdf}
+          style={[
+            styles.uploadBtn,
+            { backgroundColor: colors.surface, borderColor: colors.hairline },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Upload PDF document"
+        >
+          {Platform.OS === 'web' ? (
+            <input
+              ref={webFileInputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={handleWebFileChange}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: '100%',
+                height: '100%',
+                opacity: 0,
+                cursor: 'pointer',
+                zIndex: 10,
+              }}
+            />
+          ) : null}
+          {uploadingPdf ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <>
+              <IconUploadCloud color={colors.primary} size={20} strokeWidth={1.5} style={{ marginRight: 8 }} />
+              <Body variant="bodyMedium">Upload PDF</Body>
+            </>
+          )}
+        </TouchableOpacity>
+
+        {loadingRecords ? (
+          <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: SPACING.md }} />
+        ) : medicalRecords.length > 0 ? (
+          <View style={styles.recordsList}>
+            {medicalRecords.map((filename, idx) => (
+              <View
+                key={idx}
+                style={[
+                  styles.recordItem,
+                  { backgroundColor: colors.surface, borderColor: colors.hairline },
+                ]}
+              >
+                <IconCheckCircle2 color={colors.success} size={16} strokeWidth={1.5} style={{ marginRight: 8 }} />
+                <Body variant="captionRegular" numberOfLines={1} style={{ flex: 1 }}>
+                  {filename}
+                </Body>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </Card>
+
+      {/* Settings List */}
+      <Card style={styles.menuCard} variant="elevated" padding="sm">
+        {menuItems.map((item, idx) => (
+          <TouchableOpacity
+            key={idx}
+            activeOpacity={0.7}
+            onPress={() => router.push(item.route as any)}
+            style={[
+              styles.menuItem,
+              {
+                borderBottomColor: colors.hairline,
+                borderBottomWidth: StyleSheet.hairlineWidth,
+              },
+            ]}
+            accessibilityRole="button"
+          >
+            <View style={styles.menuItemLeft}>
+              {item.icon}
+              <Body variant="bodyMedium" style={styles.menuItemLabel}>
+                {item.label}
+              </Body>
+            </View>
+            <IconChevronRight color={colors.textMuted} size={18} strokeWidth={1.5} />
+          </TouchableOpacity>
+        ))}
+
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={handleLogout}
+          style={styles.menuItem}
+          accessibilityRole="button"
+        >
+          <View style={styles.menuItemLeft}>
+            <IconLogOut color={colors.support} size={20} strokeWidth={1.5} />
+            <Body variant="bodyMedium" tone="support" style={styles.menuItemLabel}>
+              Log out
+            </Body>
+          </View>
+        </TouchableOpacity>
+      </Card>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
   scrollContent: {
-    paddingHorizontal: LAYOUT.spacing.lg,
-    paddingTop: LAYOUT.spacing.sm,
-    paddingBottom: LAYOUT.spacing.xl,
+    paddingTop: 0,
   },
-  profileCard: {
+  headerBleed: {
+    marginHorizontal: -SPACING.screenPadding,
+  },
+  identitySection: {
     alignItems: 'center',
-    padding: LAYOUT.spacing.lg,
-    marginBottom: LAYOUT.spacing.md,
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.xl,
   },
   avatarBox: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: LAYOUT.spacing.sm,
+    marginBottom: SPACING.md,
   },
   name: {
-    ...TYPOGRAPHY.h2,
-    fontSize: 20,
-    fontWeight: '700',
     marginBottom: 2,
   },
-  email: {
-    ...TYPOGRAPHY.bodySmall,
-    fontSize: 13,
-    marginBottom: 2,
-  },
-  phone: {
-    ...TYPOGRAPHY.captionSmall,
-    fontSize: 12,
-  },
-  levelCard: {
-    padding: LAYOUT.spacing.md,
-    marginBottom: LAYOUT.spacing.md,
+  progressCard: {
+    marginBottom: SPACING.xl,
   },
   levelCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: SPACING.md,
   },
   levelCardHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: SPACING.md,
   },
   levelMeta: {
     gap: 2,
   },
-  levelTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  levelSubtext: {
-    fontSize: 12,
-  },
   progressBarTrack: {
-    height: 6,
-    borderRadius: 3,
+    height: 8,
+    borderRadius: RADII.full,
     overflow: 'hidden',
-    marginVertical: 4,
+    marginBottom: SPACING.md,
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: RADII.full,
   },
   streakFooterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 8,
   },
   streakFooterItem: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  streakFooterText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  longestStreakText: {
-    fontSize: 12,
-  },
-  badgesCard: {
-    padding: LAYOUT.spacing.md,
-    marginBottom: LAYOUT.spacing.md,
-  },
-  badgesHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  badgesTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  sectionBlock: {
+    marginBottom: SPACING.xl,
   },
   badgesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: SPACING.sm,
   },
   badgeTile: {
-    width: '48%',
+    width: '48.5%',
+    borderRadius: RADII.md,
     borderWidth: 1,
-    borderRadius: LAYOUT.borderRadius.medium,
-    padding: 10,
-    alignItems: 'flex-start',
+    padding: SPACING.md,
   },
-  badgeTileIconWrap: {
-    position: 'relative',
-    marginBottom: 4,
-  },
-  badgeTileIcon: {
-    fontSize: 26,
-  },
-  lockOverlay: {
-    position: 'absolute',
-    right: -4,
-    bottom: -2,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 8,
-    padding: 2,
-  },
-  badgeTileName: {
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  badgeTileDesc: {
-    fontSize: 10,
-    lineHeight: 14,
-  },
-  safetyCard: {
-    padding: LAYOUT.spacing.md,
-    marginBottom: LAYOUT.spacing.md,
-  },
-  safetyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  safetyDesc: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginBottom: 10,
-  },
-  crisisBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: LAYOUT.borderRadius.medium,
-    borderWidth: 1,
-  },
-  crisisBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  sectionCard: {
-    padding: LAYOUT.spacing.md,
-    marginBottom: LAYOUT.spacing.md,
-  },
-  sectionHeaderRow: {
+  badgeTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: SPACING.sm,
   },
-  sectionHeaderLeft: {
+  badgeIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionCard: {
+    marginBottom: SPACING.lg,
+  },
+  sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    marginBottom: SPACING.xs,
   },
-  sectionTitle: {
-    ...TYPOGRAPHY.h3,
-    fontSize: 15,
-    fontWeight: '700',
+  sectionDesc: {
+    marginBottom: SPACING.md,
   },
-  sectionSubtitle: {
-    ...TYPOGRAPHY.bodySmall,
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  baselineScoreText: {
-    fontSize: 15,
-    fontWeight: '600',
-    marginTop: 4,
-    marginBottom: 2,
+  baselineHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.xs,
   },
   smallActionBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    minHeight: 34,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADII.full,
     borderWidth: 1,
-  },
-  smallActionBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   uploadBtn: {
+    minHeight: SPACING.minTapTarget,
+    borderRadius: RADII.md,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: LAYOUT.spacing.md,
-    borderRadius: LAYOUT.borderRadius.medium,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    marginTop: 10,
-  },
-  uploadBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
+    paddingVertical: SPACING.md,
+    position: 'relative',
+    overflow: 'hidden',
   },
   recordsList: {
-    marginTop: 10,
-    gap: 6,
+    marginTop: SPACING.md,
+    gap: SPACING.xs,
   },
   recordItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 8,
-    borderRadius: 8,
+    padding: SPACING.sm,
+    borderRadius: RADII.sm,
     borderWidth: 1,
   },
-  recordItemText: {
-    fontSize: 12,
-    flex: 1,
-  },
-  menuContainer: {
-    marginTop: LAYOUT.spacing.sm,
+  menuCard: {
+    marginBottom: SPACING.lg,
   },
   menuItem: {
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: LAYOUT.spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: SPACING.md,
   },
   menuItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
   },
   menuItemLabel: {
-    ...TYPOGRAPHY.body,
-    fontSize: 15,
-    fontWeight: '500',
+    marginLeft: SPACING.md,
   },
 });

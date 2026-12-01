@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { COLORS } from '../../constants/theme';
+import { FONT_FAMILIES, PALETTE } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 
 interface ProgressRingProps {
@@ -15,14 +15,14 @@ interface ProgressRingProps {
 
 export const ProgressRing: React.FC<ProgressRingProps> = ({
   progress,
-  size = 38,
+  size = 40,
   strokeWidth = 3.5,
   label,
   color,
   trackColor,
 }) => {
   const isDark = useAppStore((s) => s.theme === 'dark');
-  const colors = isDark ? COLORS.dark : COLORS.light;
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
   const center = size / 2;
   const radius = (size - strokeWidth) / 2;
@@ -31,12 +31,11 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
   const strokeDashoffset = circumference - clampedProgress * circumference;
 
   const activeColor = color || colors.primary;
-  const baseTrackColor = trackColor || (isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)');
+  const baseTrackColor = trackColor || colors.hairline;
 
   return (
     <View style={[styles.container, { width: size, height: size }]} accessibilityRole="progressbar">
       <Svg width={size} height={size}>
-        {/* Background Track */}
         <Circle
           cx={center}
           cy={center}
@@ -45,7 +44,6 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
           strokeWidth={strokeWidth}
           fill="none"
         />
-        {/* Progress Arc */}
         <Circle
           cx={center}
           cy={center}
@@ -61,7 +59,12 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
       </Svg>
       {label ? (
         <View style={styles.labelContainer}>
-          <Text style={[styles.labelText, { color: colors.text }]}>{label}</Text>
+          <Text
+            allowFontScaling={false}
+            style={[styles.labelText, { color: colors.text }]}
+          >
+            {label}
+          </Text>
         </View>
       ) : null}
     </View>
@@ -79,10 +82,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   labelText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: FONT_FAMILIES.sansSemiBold,
+    fontSize: 12,
   },
 });
 
 export default ProgressRing;
-

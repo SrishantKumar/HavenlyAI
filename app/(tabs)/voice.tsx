@@ -1,33 +1,32 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { PhoneOff, Mic, Sparkles, Volume2 } from 'lucide-react-native';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { PhoneOff, Sparkles } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
+import { PALETTE, RADII, SPACING } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 import { useQuestStore } from '../../store/useQuestStore';
 import { api } from '../../services/api';
+import Screen from '../../components/ui/Screen';
+import { Heading, Body } from '../../components/ui/Typography';
 import Header from '../../components/ui/Header';
 import HavenlyOrb from '../../components/havenly/HavenlyOrb';
 import VoiceRecorder from '../../components/voice/VoiceRecorder';
 import AudioPlayer from '../../components/voice/AudioPlayer';
 import Waveform from '../../components/ui/Waveform';
 import Card from '../../components/ui/Card';
-import Badge from '../../components/ui/Badge';
+import SecondaryButton from '../../components/ui/SecondaryButton';
 import { edgeTtsService } from '../../services/audio/edgeTtsService';
 import { playbackService } from '../../services/audio/playbackService';
 import { OrbState } from '../../types';
 
 const IconPhoneOff = PhoneOff as any;
-const IconMic = Mic as any;
 const IconSparkles = Sparkles as any;
-const IconVolume2 = Volume2 as any;
 
 export default function VoiceNoteScreen() {
   const isDark = useAppStore((state) => state.theme === 'dark');
   const orbLevel = useQuestStore((state) => state.level);
-  const colors = isDark ? COLORS.dark : COLORS.light;
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
 
   const [loading, setLoading] = useState(false);
   const [orbVisualState, setOrbVisualState] = useState<OrbState>('idle');
@@ -54,7 +53,6 @@ export default function VoiceNoteScreen() {
       }
       setAiTextResponse(assistantMsg.content);
 
-      // Playback response with Edge TTS or fallback
       try {
         setOrbVisualState('speaking');
         const speechUri = await edgeTtsService.generateAndDownloadSpeech(assistantMsg.content);
@@ -87,260 +85,208 @@ export default function VoiceNoteScreen() {
     setOrbVisualState('idle');
   };
 
-  // State label & color
   const getStateInfo = () => {
     if (loading || orbVisualState === 'thinking') {
-      return { label: 'Thinking...', color: colors.accent };
+      return { label: 'Thinking', color: colors.accentClay };
     }
     if (orbVisualState === 'speaking') {
-      return { label: 'Speaking...', color: colors.primary };
+      return { label: 'Speaking', color: colors.primary };
     }
     if (orbVisualState === 'listening') {
-      return { label: 'Listening to your voice...', color: colors.success };
+      return { label: 'Listening', color: colors.success };
     }
-    return { label: 'Ready to listen', color: colors.textMuted };
+    return { label: 'Ready', color: colors.textMuted };
   };
 
   const stateInfo = getStateInfo();
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
-      <Header title="Voice Sanctuary" rightAction="safety" />
+    <Screen scroll hasTabBar contentContainerStyle={styles.scrollContent}>
+      <View style={styles.headerBleed}>
+        <Header title="Voice" rightAction="safety" />
+      </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Intro */}
-        <View style={styles.introContainer}>
-          <Text style={[styles.title, { color: colors.text }]}>Speak with Haven</Text>
-          <Text style={[styles.subtext, { color: colors.textMuted }]}>
-            Say what is on your mind freely. No judgment, only calm presence.
-          </Text>
+      <View style={styles.introContainer}>
+        <Heading variant="display" style={styles.title}>
+          Speak with Haven
+        </Heading>
+        <Body variant="body" tone="secondary" style={styles.subtext}>
+          Say what is on your mind freely. No rush, only calm presence.
+        </Body>
+      </View>
+
+      {/* Uncropped Orb Hero */}
+      <View style={styles.orbContainer}>
+        <HavenlyOrb size={168} state={orbVisualState} level={orbLevel} />
+
+        <View
+          style={[
+            styles.statePill,
+            {
+              backgroundColor: colors.surfaceSubtle,
+              borderColor: colors.hairline,
+            },
+          ]}
+          accessibilityRole="text"
+          accessibilityLabel={`Haven status: ${stateInfo.label}`}
+        >
+          <View style={[styles.statusDot, { backgroundColor: stateInfo.color }]} />
+          <Body variant="caption" style={{ color: colors.text }}>
+            {stateInfo.label}
+          </Body>
         </View>
+      </View>
 
-        {/* Larger Mascot Orb */}
-        <View style={styles.orbContainer}>
-          <HavenlyOrb
-            size={180}
-            state={orbVisualState}
-            level={orbLevel}
-          />
-
-          {/* Active State Badge */}
-          <View
-            style={[
-              styles.statePill,
-              {
-                backgroundColor: isDark ? 'rgba(39, 39, 42, 0.8)' : '#F3F4F6',
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <View style={[styles.statusDot, { backgroundColor: stateInfo.color }]} />
-            <Text style={[styles.stateLabel, { color: colors.text }]}>
-              {stateInfo.label}
-            </Text>
-          </View>
+      {orbVisualState === 'speaking' ? (
+        <View style={styles.waveformRow}>
+          <Waveform isPlaying={true} color={colors.primary} barCount={22} height={32} />
         </View>
+      ) : null}
 
-        {/* Active Audio Waveform indicator when speaking */}
-        {orbVisualState === 'speaking' && (
-          <View style={styles.waveformRow}>
-            <Waveform isPlaying={true} color={colors.primary} barCount={24} height={36} />
-          </View>
-        )}
+      {/* Single Record Control */}
+      <View style={styles.recorderContainer}>
+        <VoiceRecorder
+          onRecordingComplete={handleRecordingComplete}
+          onCancel={() => setOrbVisualState('idle')}
+        />
+      </View>
 
-        {/* Central Voice Recorder */}
-        <View style={styles.recorderContainer}>
-          <VoiceRecorder
-            onRecordingComplete={handleRecordingComplete}
-            onCancel={() => setOrbVisualState('idle')}
-          />
+      {orbVisualState === 'speaking' ? (
+        <SecondaryButton
+          title="Pause response"
+          onPress={handleStopSpeaking}
+          icon={<IconPhoneOff color={colors.support} size={18} strokeWidth={1.5} />}
+          style={styles.hangUpBtn}
+        />
+      ) : null}
+
+      {loading ? (
+        <View style={styles.statusBox}>
+          <ActivityIndicator size="small" color={colors.primary} style={{ marginBottom: SPACING.sm }} />
+          <Body variant="caption" tone="secondary">
+            Listening to your reflection...
+          </Body>
         </View>
+      ) : null}
 
-        {/* Big Stop Speaking Hang-Up Button when Haven is speaking */}
-        {orbVisualState === 'speaking' && (
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleStopSpeaking}
-            style={[styles.hangUpBtn, { backgroundColor: colors.error }]}
-            accessibilityRole="button"
-            accessibilityLabel="Stop audio response"
-          >
-            <IconPhoneOff color="#FFFFFF" size={20} style={{ marginRight: 8 }} />
-            <Text style={styles.hangUpBtnText}>Pause Response</Text>
-          </TouchableOpacity>
-        )}
+      {transcription && transcription !== "We couldn't analyze the audio right now. Please try again." ? (
+        <Card style={styles.transcriptCard} variant="subtle">
+          <Body variant="caption" tone="secondary" style={styles.cardHeaderLabel}>
+            You shared
+          </Body>
+          <Body variant="body" style={styles.transcriptBody}>
+            "{transcription}"
+          </Body>
+        </Card>
+      ) : null}
 
-        {/* Loading Spinner */}
-        {loading && (
-          <View style={styles.statusBox}>
-            <ActivityIndicator size="small" color={colors.primary} style={{ marginBottom: 8 }} />
-            <Text style={[styles.statusText, { color: colors.textMuted }]}>
-              Listening deeply to your reflection...
-            </Text>
+      {aiTextResponse ? (
+        <Card style={styles.responseCard} variant="elevated">
+          <View style={styles.responseHeaderRow}>
+            <IconSparkles color={colors.primary} size={15} strokeWidth={1.5} style={{ marginRight: 6 }} />
+            <Body variant="caption" tone="accent">
+              Haven
+            </Body>
           </View>
-        )}
+          <Body variant="body" style={styles.responseText}>
+            {aiTextResponse}
+          </Body>
 
-        {/* Spoken Reflection Transcript */}
-        {transcription && transcription !== "We couldn't analyze the audio right now. Please try again." ? (
-          <Card style={styles.transcriptCard} variant="subtle">
-            <Text style={[styles.cardHeaderLabel, { color: colors.textMuted }]}>
-              What you shared:
-            </Text>
-            <Text style={[styles.transcriptBody, { color: colors.text }]}>
-              "{transcription}"
-            </Text>
-          </Card>
-        ) : null}
-
-        {/* Haven AI Response Card */}
-        {aiTextResponse && (
-          <Card style={styles.responseCard} variant="elevated">
-            <View style={styles.responseHeaderRow}>
-              <IconSparkles color={colors.primary} size={15} style={{ marginRight: 6 }} />
-              <Text style={[styles.responseHeader, { color: colors.primary }]}>Haven</Text>
+          {aiAudioUrl ? (
+            <View style={styles.playerWrapper}>
+              <AudioPlayer
+                audioUrl={aiAudioUrl}
+                durationSec={Math.max(4, Math.round((aiTextResponse?.length || 60) * 0.08))}
+              />
             </View>
-            <Text style={[styles.responseText, { color: colors.text }]}>
-              {aiTextResponse}
-            </Text>
-
-            {aiAudioUrl && (
-              <View style={styles.playerWrapper}>
-                <AudioPlayer
-                  audioUrl={aiAudioUrl}
-                  durationSec={Math.max(4, Math.round((aiTextResponse?.length || 60) * 0.08))}
-                />
-              </View>
-            )}
-          </Card>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+          ) : null}
+        </Card>
+      ) : null}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-  },
   scrollContent: {
-    paddingHorizontal: LAYOUT.spacing.lg,
-    paddingTop: LAYOUT.spacing.sm,
-    paddingBottom: LAYOUT.spacing.xl,
+    paddingTop: 0,
+  },
+  headerBleed: {
+    marginHorizontal: -SPACING.screenPadding,
   },
   introContainer: {
     alignItems: 'center',
-    marginVertical: LAYOUT.spacing.sm,
+    marginTop: SPACING.md,
+    marginBottom: SPACING.lg,
   },
   title: {
-    ...TYPOGRAPHY.h1,
-    fontSize: 24,
-    fontWeight: '700',
-    marginBottom: 4,
+    textAlign: 'center',
+    marginBottom: SPACING.xs,
   },
   subtext: {
-    ...TYPOGRAPHY.body,
-    fontSize: 14,
     textAlign: 'center',
-    lineHeight: 20,
-    maxWidth: 320,
+    maxWidth: 300,
   },
   orbContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 12,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.md,
+    overflow: 'visible',
   },
   statePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: LAYOUT.borderRadius.full,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 6,
+    borderRadius: RADII.full,
     borderWidth: 1,
-    marginTop: 8,
+    marginTop: SPACING.md,
   },
   statusDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    marginRight: 8,
-  },
-  stateLabel: {
-    fontSize: 13,
-    fontWeight: '600',
+    marginRight: SPACING.sm,
   },
   waveformRow: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 12,
+    marginVertical: SPACING.md,
   },
   recorderContainer: {
-    marginVertical: LAYOUT.spacing.md,
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.lg,
   },
   hangUpBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
     alignSelf: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: LAYOUT.borderRadius.full,
-    marginVertical: 12,
-    minHeight: 44,
-  },
-  hangUpBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
+    marginBottom: SPACING.lg,
   },
   statusBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: LAYOUT.spacing.lg,
-  },
-  statusText: {
-    ...TYPOGRAPHY.caption,
-    fontSize: 13,
-    fontWeight: '600',
+    marginVertical: SPACING.lg,
   },
   transcriptCard: {
-    padding: LAYOUT.spacing.md,
-    marginVertical: LAYOUT.spacing.sm,
+    marginBottom: SPACING.md,
   },
   cardHeaderLabel: {
-    ...TYPOGRAPHY.captionSmall,
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: 4,
+    marginBottom: SPACING.xs,
   },
   transcriptBody: {
-    ...TYPOGRAPHY.body,
-    fontSize: 15,
     fontStyle: 'italic',
-    lineHeight: 22,
   },
   responseCard: {
-    padding: LAYOUT.spacing.md,
-    marginVertical: LAYOUT.spacing.sm,
+    marginBottom: SPACING.md,
   },
   responseHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
-  },
-  responseHeader: {
-    ...TYPOGRAPHY.caption,
-    fontSize: 13,
-    fontWeight: '700',
+    marginBottom: SPACING.xs,
   },
   responseText: {
-    ...TYPOGRAPHY.body,
-    fontSize: 15,
-    lineHeight: 22,
-    marginBottom: LAYOUT.spacing.md,
+    marginBottom: SPACING.md,
   },
   playerWrapper: {
-    marginTop: LAYOUT.spacing.xs,
+    marginTop: SPACING.xs,
   },
 });

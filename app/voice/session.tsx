@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { COLORS, LAYOUT } from '../../constants/theme';
+import { PALETTE, SPACING } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 import { liveKitTokenService } from '../../services/livekit/liveKitTokenService';
 import { liveKitService } from '../../services/livekit/liveKitService';
@@ -20,7 +20,7 @@ export default function VoiceSessionScreen() {
     setVoiceSessionState, 
     isMuted 
   } = useAppStore();
-  const colors = theme === 'dark' ? COLORS.dark : COLORS.light;
+  const colors = theme === 'dark' ? PALETTE.dark : PALETTE.light;
 
   // Active session transcripts
   const [transcript, setTranscript] = useState<{ text: string; role: 'user' | 'model' }[]>([]);
@@ -216,7 +216,7 @@ export default function VoiceSessionScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
-      <Header title="Talk with HavenlyAI" rightAction="safety" />
+      <Header title="Talk with Haven" showBackButton rightAction="safety" />
       <View style={styles.content}>
         <LiveVoiceRoom
           onEndSession={handleEndSession}
@@ -233,6 +233,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    paddingHorizontal: LAYOUT.spacing.lg,
+    paddingHorizontal: SPACING.screenPadding,
   },
 });

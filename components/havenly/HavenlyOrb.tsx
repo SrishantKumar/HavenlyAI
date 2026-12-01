@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useId } from 'react';
 import {
   View,
   StyleSheet,
@@ -51,56 +51,56 @@ interface ThemeConfig {
 
 const THEME_CONFIGS: Record<OrbThemeId, ThemeConfig> = {
   default: {
-    breathDuration: 1800,
+    breathDuration: 2500,
     bodyGrad: {
-      stop0: '#C084FC',
-      stop30: '#818CF8',
-      stop70: '#4338CA',
-      stop100: '#1E1B4B',
+      stop0: '#9AD8D0',
+      stop30: '#4E9E97',
+      stop70: '#2F6F6A',
+      stop100: '#1B4542',
     },
-    edgeGlow: '#A78BFA',
-    plasma: { start: '#38BDF8', mid: '#A78BFA', end: '#F472B6' },
-    ring: { start: '#38BDF8', mid: '#A78BFA', end: '#C084FC' },
-    shadow: '#6D28D9',
+    edgeGlow: '#56A39C',
+    plasma: { start: '#BEEAE4', mid: '#56A39C', end: '#2F6F6A' },
+    ring: { start: '#A5DCD5', mid: '#56A39C', end: '#2F6F6A' },
+    shadow: '#1F4F4B',
   },
   aurora: {
-    breathDuration: 2250,
+    breathDuration: 2600,
     bodyGrad: {
-      stop0: '#5EEAD4',
-      stop30: '#2DD4BF',
-      stop70: '#0F766E',
-      stop100: '#042F2E',
+      stop0: '#A6DFD5',
+      stop30: '#53A89E',
+      stop70: '#2D726B',
+      stop100: '#17443F',
     },
-    edgeGlow: '#2DD4BF',
-    plasma: { start: '#99F6E4', mid: '#2DD4BF', end: '#10B981' },
-    ring: { start: '#5EEAD4', mid: '#2DD4BF', end: '#14B8A6' },
-    shadow: '#0F766E',
+    edgeGlow: '#53A89E',
+    plasma: { start: '#C6EDE6', mid: '#53A89E', end: '#2E7D62' },
+    ring: { start: '#A6DFD5', mid: '#53A89E', end: '#2E7D62' },
+    shadow: '#1D4F49',
   },
   deep_ocean: {
-    breathDuration: 2750,
+    breathDuration: 2800,
     bodyGrad: {
-      stop0: '#38BDF8',
-      stop30: '#0284C7',
-      stop70: '#075985',
-      stop100: '#082F49',
+      stop0: '#94CFD9',
+      stop30: '#4A93A1',
+      stop70: '#2A626E',
+      stop100: '#163A42',
     },
-    edgeGlow: '#38BDF8',
-    plasma: { start: '#7DD3FC', mid: '#0284C7', end: '#1E3A8A' },
-    ring: { start: '#38BDF8', mid: '#0284C7', end: '#0369A1' },
-    shadow: '#075985',
+    edgeGlow: '#4A93A1',
+    plasma: { start: '#BDE4EB', mid: '#4A93A1', end: '#2A626E' },
+    ring: { start: '#94CFD9', mid: '#4A93A1', end: '#2A626E' },
+    shadow: '#1B434C',
   },
   ember: {
-    breathDuration: 2000,
+    breathDuration: 2500,
     bodyGrad: {
-      stop0: '#FDBA74',
-      stop30: '#FB923C',
-      stop70: '#C2410C',
-      stop100: '#431407',
+      stop0: '#ECC5AD',
+      stop30: '#D49572',
+      stop70: '#B56F4B',
+      stop100: '#5C3320',
     },
-    edgeGlow: '#FB923C',
-    plasma: { start: '#FED7AA', mid: '#F97316', end: '#E11D48' },
-    ring: { start: '#FDBA74', mid: '#FB923C', end: '#EA580C' },
-    shadow: '#9A3412',
+    edgeGlow: '#C9825B',
+    plasma: { start: '#F5DDD0', mid: '#C9825B', end: '#9C5838' },
+    ring: { start: '#ECC5AD', mid: '#C9825B', end: '#9C5838' },
+    shadow: '#6E3C24',
   },
 };
 
@@ -126,16 +126,16 @@ const ALL_BUBBLES = [
 // Ring color configurations evolved by level milestones
 function getLevelRingColors(level: number, defaultColors: { start: string; mid: string; end: string }) {
   if (level >= 8) {
-    // Level 8+: Celestial Starfire (Blue -> Violet -> Gold)
-    return { start: '#60A5FA', mid: '#E879F9', end: '#FDE047' };
+    // Level 8+: Sage Teal -> Warm Clay
+    return { start: '#A5DCD5', mid: '#56A39C', end: '#C9825B' };
   }
   if (level >= 5) {
-    // Level 5+: Royal Violet & Sunset Amber
-    return { start: '#F59E0B', mid: '#EC4899', end: '#8B5CF6' };
+    // Level 5+: Deep Teal -> Soft Sage
+    return { start: '#9AD8D0', mid: '#2F6F6A', end: '#56A39C' };
   }
   if (level >= 3) {
-    // Level 3+: Luminous Aurora Teal & Emerald
-    return { start: '#34D399', mid: '#2DD4BF', end: '#5EEAD4' };
+    // Level 3+: Luminous Sage Teal
+    return { start: '#A6DFD5', mid: '#53A89E', end: '#2E7D62' };
   }
   return defaultColors;
 }
@@ -150,7 +150,14 @@ export const HavenlyOrb: React.FC<HavenlyOrbProps> = ({
   const storeOrbState = useAppStore((s) => s.orbState);
   const behavioralTasksCompleted = useAppStore((s) => s.behavioralTasksCompleted || 0);
   const questStoreLevel = useQuestStore((s) => s.level);
-  
+
+  const rawId = useId();
+  const uid = rawId.replace(/[^a-zA-Z0-9]/g, '');
+  const bodyGradId = `bodyGrad_${uid}`;
+  const bellyGradId = `bellyGrad_${uid}`;
+  const blushGradId = `blushGrad_${uid}`;
+  const ringGradId = `ringGrad_${uid}`;
+
   const effectiveLevel = propLevel ?? questStoreLevel ?? 1;
   const orbState = propState || storeOrbState;
 
@@ -160,8 +167,8 @@ export const HavenlyOrb: React.FC<HavenlyOrbProps> = ({
     (behavioralTasksCompleted >= 6
       ? 'deep_ocean'
       : behavioralTasksCompleted >= 3
-      ? 'aurora'
-      : 'default');
+        ? 'aurora'
+        : 'default');
 
   const themeConfig = THEME_CONFIGS[activeThemeId] || THEME_CONFIGS.default;
   const ringColors = getLevelRingColors(effectiveLevel, themeConfig.ring);
@@ -418,14 +425,12 @@ export const HavenlyOrb: React.FC<HavenlyOrbProps> = ({
         {activeBubbles.map((b, i) => {
           const floatY = bubbleAnims[i].interpolate({
             inputRange: [0, 1],
-            outputRange: [0, -12],
+            outputRange: [0, -10],
           });
           const bubbleColor =
-            effectiveLevel >= 8
-              ? 'rgba(192, 132, 252, 0.65)'
-              : effectiveLevel >= 5
-              ? 'rgba(251, 191, 36, 0.55)'
-              : 'rgba(167, 139, 250, 0.45)';
+            effectiveLevel >= 5 && i % 2 === 1
+              ? 'rgba(201, 130, 91, 0.32)'
+              : 'rgba(47, 111, 106, 0.22)';
 
           return (
             <Animated.View
@@ -433,12 +438,13 @@ export const HavenlyOrb: React.FC<HavenlyOrbProps> = ({
               style={[
                 styles.bubble,
                 {
-                  width: b.r * 2,
-                  height: b.r * 2,
+                  width: b.r * 1.6,
+                  height: b.r * 1.6,
                   borderRadius: b.r,
-                  left: s + b.dx - b.r,
-                  top: s + b.dy - b.r,
+                  left: s + b.dx - b.r * 0.8,
+                  top: s + b.dy - b.r * 0.8,
                   backgroundColor: bubbleColor,
+                  borderColor: 'rgba(86, 163, 156, 0.25)',
                   transform: [{ translateY: floatY }],
                 },
               ]}
@@ -446,16 +452,15 @@ export const HavenlyOrb: React.FC<HavenlyOrbProps> = ({
           );
         })}
 
-        {/* Shadow underneath */}
+        {/* Soft grounded shadow */}
         <Animated.View
           style={[
             styles.shadow,
             {
-              width: s * 0.75,
-              bottom: s * 0.08,
-              left: s - (s * 0.75) / 2,
-              backgroundColor: themeConfig.shadow,
-              opacity: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.35] }),
+              width: s * 0.56,
+              bottom: s * 0.12,
+              left: s - (s * 0.56) / 2,
+              opacity: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [0.08, 0.14] }),
             },
           ]}
         />
@@ -475,108 +480,124 @@ export const HavenlyOrb: React.FC<HavenlyOrbProps> = ({
         >
           <Svg width={s} height={s} viewBox="0 0 200 200">
             <Defs>
-              <RadialGradient id="bodyGrad" cx="35%" cy="30%" r="75%">
+              <RadialGradient id={bodyGradId} cx="38%" cy="32%" r="72%">
                 <Stop offset="0%" stopColor={themeConfig.bodyGrad.stop0} stopOpacity="1" />
-                <Stop offset="30%" stopColor={themeConfig.bodyGrad.stop30} stopOpacity="0.9" />
-                <Stop offset="70%" stopColor={themeConfig.bodyGrad.stop70} stopOpacity="1" />
+                <Stop offset="40%" stopColor={themeConfig.bodyGrad.stop30} stopOpacity="1" />
+                <Stop offset="82%" stopColor={themeConfig.bodyGrad.stop70} stopOpacity="1" />
                 <Stop offset="100%" stopColor={themeConfig.bodyGrad.stop100} stopOpacity="1" />
               </RadialGradient>
 
-              <RadialGradient id="edgeGlow" cx="50%" cy="50%" r="50%">
-                <Stop offset="80%" stopColor="#FFFFFF" stopOpacity="0" />
-                <Stop offset="98%" stopColor={themeConfig.edgeGlow} stopOpacity="0.4" />
-                <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.6" />
+              <RadialGradient id={bellyGradId} cx="50%" cy="55%" r="55%">
+                <Stop offset="0%" stopColor="#E6F4F1" stopOpacity="0.42" />
+                <Stop offset="100%" stopColor="#E6F4F1" stopOpacity="0" />
               </RadialGradient>
 
-              <LinearGradient id="glassTop" x1="0%" y1="0%" x2="0%" y2="100%">
-                <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.7" />
-                <Stop offset="40%" stopColor="#FFFFFF" stopOpacity="0" />
-              </LinearGradient>
-
-              <LinearGradient id="glassBottom" x1="0%" y1="100%" x2="0%" y2="0%">
-                <Stop offset="0%" stopColor="#38BDF8" stopOpacity="0.5" />
-                <Stop offset="40%" stopColor="#38BDF8" stopOpacity="0" />
-              </LinearGradient>
-
-              <LinearGradient id="plasmaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <Stop offset="0%" stopColor={themeConfig.plasma.start} stopOpacity="0.8" />
-                <Stop offset="50%" stopColor={themeConfig.plasma.mid} stopOpacity="0.9" />
-                <Stop offset="100%" stopColor={themeConfig.plasma.end} stopOpacity="0.6" />
-              </LinearGradient>
-
-              <RadialGradient id="blushGrad" cx="50%" cy="50%" r="50%">
-                <Stop offset="0%" stopColor="#F472B6" stopOpacity="0.8" />
-                <Stop offset="100%" stopColor="#F472B6" stopOpacity="0" />
+              <RadialGradient id={blushGradId} cx="50%" cy="50%" r="50%">
+                <Stop offset="0%" stopColor="#E89D86" stopOpacity="0.6" />
+                <Stop offset="100%" stopColor="#E89D86" stopOpacity="0" />
               </RadialGradient>
             </Defs>
 
-            {/* Main body sphere */}
-            <Circle cx="100" cy="100" r="92" fill="url(#bodyGrad)" />
-            {/* Inner edge glow */}
-            <Circle cx="100" cy="100" r="92" fill="url(#edgeGlow)" />
-
-            {/* Flowing plasma sash */}
+            {/* Sprout / leaf crest for real mascot silhouette */}
             <Path
-              d="M 8 115 Q 50 85, 100 110 Q 150 135, 192 105 L 192 135 Q 150 165, 100 140 Q 50 115, 8 145 Z"
-              fill="url(#plasmaGrad)"
-              opacity="0.85"
+              d="M 100 32 Q 98 16, 86 12 Q 96 8, 102 22 Q 108 10, 118 14 Q 106 20, 102 32 Z"
+              fill={themeConfig.bodyGrad.stop0}
             />
-
-            {/* Glassy reflections */}
-            <Ellipse cx="100" cy="45" rx="70" ry="25" fill="url(#glassTop)" />
-            <Ellipse cx="100" cy="165" rx="75" ry="25" fill="url(#glassBottom)" />
-
-            {/* Blush cheeks */}
-            <Ellipse cx="65" cy="130" rx="18" ry="12" fill="url(#blushGrad)" />
-            <Ellipse cx="135" cy="130" rx="18" ry="12" fill="url(#blushGrad)" />
-
-            {/* Eyes */}
             <Path
-              d="M 68 100 Q 75 88, 82 100"
-              stroke="#FFFFFF"
-              strokeWidth="6"
+              d="M 100 34 Q 100 22, 100 18"
+              stroke={themeConfig.bodyGrad.stop70}
+              strokeWidth="2.5"
               strokeLinecap="round"
-              fill="none"
-            />
-            <Path
-              d="M 118 100 Q 125 88, 132 100"
-              stroke="#FFFFFF"
-              strokeWidth="6"
-              strokeLinecap="round"
-              fill="none"
             />
 
-            {/* Smile (broadens into happy grin during celebrate) */}
-            {orbState === 'celebrate' ? (
+            {/* Solid fallback fill + shaded mascot body */}
+            <Circle cx="100" cy="108" r="80" fill={themeConfig.bodyGrad.stop30} />
+            <Circle cx="100" cy="108" r="80" fill={`url(#${bodyGradId})`} />
+
+            {/* Soft inner face/belly glow */}
+            <Ellipse cx="100" cy="122" rx="58" ry="48" fill={`url(#${bellyGradId})`} />
+
+            {/* Gentle top highlight */}
+            <Ellipse cx="82" cy="60" rx="28" ry="12" fill="#FFFFFF" opacity="0.28" transform="rotate(-18 82 60)" />
+
+            {/* Warm clay-rose cheeks */}
+            <Ellipse cx="62" cy="120" rx="15" ry="9" fill="#E89D86" opacity="0.35" />
+            <Ellipse cx="138" cy="120" rx="15" ry="9" fill="#E89D86" opacity="0.35" />
+            <Ellipse cx="62" cy="120" rx="16" ry="10" fill={`url(#${blushGradId})`} />
+            <Ellipse cx="138" cy="120" rx="16" ry="10" fill={`url(#${blushGradId})`} />
+
+            {/* State-aware expressive eyes */}
+            {orbState === 'speaking' || orbState === 'celebrate' ? (
+              <>
+                <Path
+                  d="M 67 104 Q 75 93, 83 104"
+                  stroke="#153532"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                <Path
+                  d="M 117 104 Q 125 93, 133 104"
+                  stroke="#153532"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+              </>
+            ) : orbState === 'thinking' ? (
+              <>
+                <Circle cx="75" cy="98" r="7.5" fill="#153532" />
+                <Circle cx="77" cy="95" r="2.6" fill="#FFFFFF" />
+                <Circle cx="125" cy="98" r="7.5" fill="#153532" />
+                <Circle cx="127" cy="95" r="2.6" fill="#FFFFFF" />
+              </>
+            ) : (
+              <>
+                <Circle cx="75" cy="103" r={orbState === 'listening' ? 8.5 : 7.5} fill="#153532" />
+                <Circle cx="72.5" cy="100" r="2.8" fill="#FFFFFF" />
+                <Circle cx="77.5" cy="105.5" r="1.3" fill="#FFFFFF" opacity="0.7" />
+                <Circle cx="125" cy="103" r={orbState === 'listening' ? 8.5 : 7.5} fill="#153532" />
+                <Circle cx="122.5" cy="100" r="2.8" fill="#FFFFFF" />
+                <Circle cx="127.5" cy="105.5" r="1.3" fill="#FFFFFF" opacity="0.7" />
+              </>
+            )}
+
+            {/* State-aware mouth */}
+            {orbState === 'celebrate' || orbState === 'speaking' ? (
               <Path
-                d="M 78 116 Q 100 145, 122 116"
-                stroke="#FFFFFF"
-                strokeWidth="6.5"
+                d="M 85 119 Q 100 137, 115 119 Z"
+                fill="#153532"
+                stroke="#153532"
+                strokeWidth="3"
+                strokeLinejoin="round"
+              />
+            ) : orbState === 'listening' ? (
+              <Ellipse cx="100" cy="123" rx="6" ry="7" fill="#153532" />
+            ) : orbState === 'thinking' ? (
+              <Path
+                d="M 92 122 Q 100 119, 108 122"
+                stroke="#153532"
+                strokeWidth="4"
                 strokeLinecap="round"
                 fill="none"
               />
             ) : (
               <Path
-                d="M 82 120 Q 100 138, 118 120"
-                stroke="#FFFFFF"
-                strokeWidth="5.5"
+                d="M 86 120 Q 100 133, 114 120"
+                stroke="#153532"
+                strokeWidth="4.5"
                 strokeLinecap="round"
                 fill="none"
               />
             )}
 
-            {/* Sparkles */}
-            <Path
-              d="M 130 55 L 132 48 L 134 55 L 141 57 L 134 59 L 132 66 L 130 59 L 123 57 Z"
-              fill="#FFFFFF"
-              opacity="0.9"
-            />
-            <Circle cx="145" cy="45" r="3" fill="#A78BFA" opacity="0.8" />
-            <Circle cx="118" cy="40" r="2" fill="#38BDF8" opacity="0.9" />
-
-            {/* Level 5+ crown sparkle */}
+            {/* Level 5+ subtle milestone star */}
             {effectiveLevel >= 5 ? (
-              <Circle cx="100" cy="30" r="3" fill="#FACC15" opacity="0.9" />
+              <Path
+                d="M 142 56 L 144 50 L 146 56 L 152 58 L 146 60 L 144 66 L 142 60 L 136 58 Z"
+                fill="#FBF9F5"
+                opacity="0.85"
+              />
             ) : null}
           </Svg>
         </Animated.View>
@@ -586,21 +607,20 @@ export const HavenlyOrb: React.FC<HavenlyOrbProps> = ({
           style={[
             styles.ring,
             {
-              width: s * 1.45,
-              height: s * 0.45,
-              left: s - (s * 1.45) / 2,
-              top: s - (s * 0.45) / 2,
-              transform: [{ translateY: floatAnim }, { rotateX: '65deg' }, { rotate: spin }],
+              width: s * 1.4,
+              height: s * 0.42,
+              left: s - (s * 1.4) / 2,
+              top: s - (s * 0.42) / 2 + s * 0.04,
+              transform: [{ translateY: floatAnim }, { rotateX: '68deg' }, { rotate: spin }],
             },
           ]}
         >
           <Svg width="100%" height="100%" viewBox="0 0 290 90">
             <Defs>
-              <LinearGradient id="ringG" x1="0%" y1="0%" x2="100%" y2="0%">
-                <Stop offset="0%" stopColor={ringColors.start} stopOpacity="0.85" />
-                <Stop offset="30%" stopColor={ringColors.mid} stopOpacity="0.45" />
-                <Stop offset="70%" stopColor={ringColors.end} stopOpacity="0.45" />
-                <Stop offset="100%" stopColor={ringColors.start} stopOpacity="0.85" />
+              <LinearGradient id={ringGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+                <Stop offset="0%" stopColor={ringColors.start} stopOpacity="0.65" />
+                <Stop offset="50%" stopColor={ringColors.mid} stopOpacity="0.3" />
+                <Stop offset="100%" stopColor={ringColors.end} stopOpacity="0.65" />
               </LinearGradient>
             </Defs>
             <Ellipse
@@ -609,8 +629,9 @@ export const HavenlyOrb: React.FC<HavenlyOrbProps> = ({
               rx="140"
               ry="38"
               fill="none"
-              stroke="url(#ringG)"
-              strokeWidth={effectiveLevel >= 5 ? 7 : 6}
+              stroke={ringColors.mid}
+              strokeOpacity="0.28"
+              strokeWidth="4"
             />
             <Ellipse
               cx="145"
@@ -618,9 +639,8 @@ export const HavenlyOrb: React.FC<HavenlyOrbProps> = ({
               rx="140"
               ry="38"
               fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="1.2"
-              strokeOpacity="0.65"
+              stroke={`url(#${ringGradId})`}
+              strokeWidth="4"
             />
           </Svg>
         </Animated.View>
@@ -631,14 +651,14 @@ export const HavenlyOrb: React.FC<HavenlyOrbProps> = ({
             <Animated.View
               style={[
                 styles.ripple,
-                { width: s, height: s, borderRadius: s / 2, left: s / 2, top: s / 2 },
+                { width: s * 0.9, height: s * 0.9, borderRadius: s * 0.45, left: s * 0.55, top: s * 0.55 },
               ]}
             />
             <Animated.View
               style={[
                 styles.ripple,
                 styles.ripple2,
-                { width: s, height: s, borderRadius: s / 2, left: s / 2, top: s / 2 },
+                { width: s * 0.9, height: s * 0.9, borderRadius: s * 0.45, left: s * 0.55, top: s * 0.55 },
               ]}
             />
           </>
@@ -668,22 +688,21 @@ const styles = StyleSheet.create({
   bubble: {
     position: 'absolute',
     borderWidth: 1,
-    borderColor: 'rgba(199,210,254,0.6)',
   },
   shadow: {
     position: 'absolute',
-    height: 18,
-    borderRadius: 50,
-    backgroundColor: '#6D28D9',
+    height: 10,
+    borderRadius: 999,
+    backgroundColor: '#1F2A2B',
   },
   ripple: {
     position: 'absolute',
-    borderWidth: 2,
-    borderColor: 'rgba(124,58,237,0.4)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(47, 111, 106, 0.3)',
     backgroundColor: 'transparent',
   },
   ripple2: {
-    borderColor: 'rgba(6,182,212,0.3)',
+    borderColor: 'rgba(86, 163, 156, 0.22)',
   },
 });
 

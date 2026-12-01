@@ -1,27 +1,30 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Plus, MessageSquare, ChevronRight, Archive } from 'lucide-react-native';
-const IconPlus = Plus as any;
-const IconMessageSquare = MessageSquare as any;
-const IconChevronRight = ChevronRight as any;
-const IconArchive = Archive as any;
+import { Plus, MessageSquare, Archive } from 'lucide-react-native';
 
-import { COLORS, TYPOGRAPHY, LAYOUT } from '../../constants/theme';
+import { PALETTE, RADII, SHADOWS, SPACING } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 import { chatService } from '../../services/chat/chatService';
 import { formatFriendlyDate } from '../../utils/formatters';
+import { Body } from '../../components/ui/Typography';
 import Header from '../../components/ui/Header';
-import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import ConfirmationModal from '../../components/ui/ConfirmationModal';
 
+const IconPlus = Plus as any;
+const IconMessageSquare = MessageSquare as any;
+const IconArchive = Archive as any;
+
 export default function ChatListScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { theme, conversations, setConversations, archiveConversation } = useAppStore();
-  const colors = theme === 'dark' ? COLORS.dark : COLORS.light;
-  
+  const isDark = theme === 'dark';
+  const colors = isDark ? PALETTE.dark : PALETTE.light;
+
   const [loading, setLoading] = useState(false);
   const [archiveModalVisible, setArchiveModalVisible] = useState(false);
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export default function ChatListScreen() {
     }
   };
 
-  const textConversations = conversations.filter(c => c.type === 'text');
+  const textConversations = conversations.filter((c) => c.type === 'text');
 
   const triggerArchive = (id: string) => {
     setSelectedConvId(id);
@@ -72,14 +75,16 @@ export default function ChatListScreen() {
     }
   };
 
+  const bottomPadding = Math.max(insets.bottom, 16) + 96;
+
   return (
     <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.background }]}>
-      <Header title="Text Reflections" />
+      <Header title="Chat" rightAction="safety" />
 
       <ConfirmationModal
         visible={archiveModalVisible}
         title="Archive this reflection?"
-        message="Archiving hides this reflection from your active screen while preserving its context for Haven's continuous emotional support."
+        message="Archiving hides this reflection from your active screen while preserving your personal context."
         confirmLabel="Archive"
         cancelLabel="Cancel"
         isDestructive={false}
@@ -90,8 +95,8 @@ export default function ChatListScreen() {
       {textConversations.length === 0 ? (
         <EmptyState
           title="No reflections yet."
-          message="Writing down your thoughts can help make them feel clearer. Start a new text reflection whenever you're ready."
-          buttonTitle="Start a Reflection"
+          message="Writing down your thoughts can help make them feel clearer. Start whenever you're ready."
+          buttonTitle="Start a reflection"
           onPress={handleCreateNew}
         />
       ) : (
@@ -101,49 +106,61 @@ export default function ChatListScreen() {
             keyExtractor={(item) => item.id}
             refreshing={loading}
             onRefresh={loadConversations}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[styles.listContent, { paddingBottom: bottomPadding }]}
             renderItem={({ item }) => (
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => router.push(`/chat/${item.id}`)}
-                style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
-              >
-                <View style={[styles.iconBox, { backgroundColor: colors.secondary }]}>
-                  <IconMessageSquare color={colors.primary} size={20} />
+              <Card variant="subtle" style={styles.card}>
+                <View style={styles.cardRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => router.push(`/chat/${item.id}`)}
+                    style={styles.cardMainBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open reflection ${item.title}`}
+                  >
+                    <View style={[styles.iconBox, { backgroundColor: colors.tintSage }]}>
+                      <IconMessageSquare color={colors.primary} size={18} strokeWidth={1.5} />
+                    </View>
+
+                    <View style={styles.cardContent}>
+                      <View style={styles.cardHeader}>
+                        <Body variant="bodyMedium" numberOfLines={1} style={styles.cardTitle}>
+                          {item.title}
+                        </Body>
+                        <Body variant="captionRegular" tone="secondary">
+                          {formatFriendlyDate(item.createdAt).split(' at ')[0]}
+                        </Body>
+                      </View>
+                      <Body variant="captionRegular" tone="secondary" numberOfLines={1}>
+                        {item.lastMessageText || 'No messages yet'}
+                      </Body>
+                    </View>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => triggerArchive(item.id)}
+                    style={styles.archiveBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Archive reflection"
+                  >
+                    <IconArchive color={colors.textMuted} size={18} strokeWidth={1.5} />
+                  </TouchableOpacity>
                 </View>
-                
-                <View style={styles.cardContent}>
-                  <View style={styles.cardHeader}>
-                    <Text style={[styles.cardTitle, { color: colors.text }]} numberOfLines={1}>
-                      {item.title}
-                    </Text>
-                    <Text style={[styles.cardTime, { color: colors.textMuted }]}>
-                      {formatFriendlyDate(item.createdAt).split(' at ')[0]}
-                    </Text>
-                  </View>
-                  <Text style={[styles.cardPreview, { color: colors.textMuted }]} numberOfLines={1}>
-                    {item.lastMessageText || 'No messages yet'}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => triggerArchive(item.id)}
-                  style={styles.deleteBtn}
-                  accessibilityLabel="Archive reflection"
-                >
-                  <IconArchive color={colors.textMuted} size={18} />
-                </TouchableOpacity>
-              </TouchableOpacity>
+              </Card>
             )}
           />
 
-          {/* Floating Action Button */}
           <TouchableOpacity
-            activeOpacity={0.8}
+            activeOpacity={0.85}
             onPress={handleCreateNew}
-            style={[styles.fab, { backgroundColor: colors.primary }]}
-            accessibilityLabel="Create new conversation"
+            style={[
+              styles.fab,
+              SHADOWS.soft,
+              { backgroundColor: colors.primary, bottom: Math.max(insets.bottom, 16) + 16 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="New reflection"
           >
-            <IconPlus color="#FFFFFF" size={24} />
+            <IconPlus color={colors.onPrimary} size={24} strokeWidth={1.5} />
           </TouchableOpacity>
         </View>
       )}
@@ -160,21 +177,21 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   listContent: {
-    padding: LAYOUT.spacing.lg,
-    paddingBottom: 80,
+    paddingHorizontal: SPACING.screenPadding,
+    paddingTop: SPACING.sm,
+    gap: SPACING.sm,
   },
   card: {
+    paddingVertical: SPACING.md,
+  },
+  cardRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: LAYOUT.spacing.md,
-    borderRadius: LAYOUT.borderRadius.medium,
-    borderWidth: 1,
-    marginBottom: LAYOUT.spacing.sm,
-    shadowColor: 'rgba(0,0,0,0.01)',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.8,
-    shadowRadius: 4,
-    elevation: 1,
+  },
+  cardMainBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
   },
   iconBox: {
     width: 40,
@@ -182,49 +199,35 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: LAYOUT.spacing.md,
+    marginRight: SPACING.md,
   },
   cardContent: {
     flex: 1,
-    marginRight: LAYOUT.spacing.sm,
+    marginRight: SPACING.xs,
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 2,
+    gap: SPACING.sm,
   },
   cardTitle: {
-    ...TYPOGRAPHY.body,
-    fontSize: 15,
-    fontWeight: '600',
     flex: 1,
-    marginRight: LAYOUT.spacing.sm,
   },
-  cardTime: {
-    ...TYPOGRAPHY.caption,
-    fontSize: 11,
-  },
-  cardPreview: {
-    ...TYPOGRAPHY.caption,
-    fontSize: 13,
+  archiveBtn: {
+    width: SPACING.minTapTarget,
+    height: SPACING.minTapTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   fab: {
     position: 'absolute',
-    bottom: 24,
-    right: 24,
+    right: SPACING.screenPadding,
     width: 56,
     height: 56,
-    borderRadius: 28,
+    borderRadius: RADII.full,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  deleteBtn: {
-    padding: 8,
   },
 });
